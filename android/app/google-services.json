@@ -1,0 +1,105 @@
+{
+  "project_info": {
+    "project_number": "895144241656",
+    "project_id": "aim2025-3df98",
+    "storage_bucket": "aim2025-3df98.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:895144241656:android:c63fb1d558ca9614038e0d",
+        "android_client_info": {
+          "package_name": "com.aimcongress"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDlJ4_XlOV5Wug77uj9AbJUjBKhF3LqZL0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:895144241656:android:14a4ae3f0b0c5837038e0d",
+        "android_client_info": {
+          "package_name": "com.dubaiwoodshow"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDlJ4_XlOV5Wug77uj9AbJUjBKhF3LqZL0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:895144241656:android:3c99bb6c4b1b1c96038e0d",
+        "android_client_info": {
+          "package_name": "com.globalwoodshow"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDlJ4_XlOV5Wug77uj9AbJUjBKhF3LqZL0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:895144241656:android:d00916608d69d1f1038e0d",
+        "android_client_info": {
+          "package_name": "com.ipscongress"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDlJ4_XlOV5Wug77uj9AbJUjBKhF3LqZL0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:895144241656:android:1ec1c47c630a21e1038e0d",
+        "android_client_info": {
+          "package_name": "com.wlpf"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDlJ4_XlOV5Wug77uj9AbJUjBKhF3LqZL0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
