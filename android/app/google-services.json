@@ -64,6 +64,25 @@
     },
     {
       "client_info": {
+        "mobilesdk_app_id": "1:895144241656:android:7e058a73c8bd280d038e0d",
+        "android_client_info": {
+          "package_name": "com.igms"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDlJ4_XlOV5Wug77uj9AbJUjBKhF3LqZL0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
         "mobilesdk_app_id": "1:895144241656:android:d00916608d69d1f1038e0d",
         "android_client_info": {
           "package_name": "com.ipscongress"

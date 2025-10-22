@@ -80,7 +80,7 @@ android {
 
     namespace "com.aimcongress"
     defaultConfig {
-        applicationId "com.globalwoodshow"
+        applicationId "com.igms"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
