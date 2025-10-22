@@ -4,7 +4,7 @@
 <dict>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
-		<string>com.woodshow.backgroundtask</string>
+		<string>com.igms.backgroundtask</string>
 	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>

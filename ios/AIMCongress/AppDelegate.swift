@@ -39,7 +39,7 @@ class AppDelegate: RCTAppDelegate {
     
     // MARK: - Background Task Registration
     func registerBackgroundTasks() {
-        BGTaskScheduler.shared.register(forTaskWithIdentifier: "com.woodshow.backgroundtask", using: nil) { task in
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: "com.igms.backgroundtask", using: nil) { task in
             self.handleBackgroundTask(task: task as! BGProcessingTask)
         }
     }
@@ -59,7 +59,7 @@ class AppDelegate: RCTAppDelegate {
     }
     
     func scheduleBackgroundTask() {
-        let request = BGProcessingTaskRequest(identifier: "com.woodshow.backgroundtask")
+        let request = BGProcessingTaskRequest(identifier: "com.igms.backgroundtask")
         request.requiresNetworkConnectivity = true
         request.requiresExternalPower = false
         
