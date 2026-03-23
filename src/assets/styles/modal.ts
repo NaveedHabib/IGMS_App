@@ -22,8 +22,6 @@ const modalstyle = StyleSheet.create({
     },
     modalBackground: {
         flex: 1,
-        justifyContent: "center",
-        alignItems: "center",
         backgroundColor: "rgba(0, 0, 0, 0.5)", // Dim background
     },
 
@@ -44,23 +42,42 @@ const modalstyle = StyleSheet.create({
     },
 
     modalContainer: {
-        width: 300,
-        backgroundColor: "#fff",
-        padding: 20,
-        borderRadius: 10,
-        alignItems: "center",
-        elevation: 5, // Shadow for Android
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.25,
-        shadowRadius: 4,
-        height: "auto",
-        maxHeight: 500
+        width: "100%",
+        position: "absolute",
+        bottom: 0,
+        backgroundColor: Variables.White,
+        paddingVertical: 30,
+        paddingHorizontal: 15,
+        borderTopLeftRadius: 30,
+        borderTopRightRadius: 30,
+        maxHeight: "80%",
     },
 
     modelFilterWrap: {
         textAlign: "left",
         width: "100%"
+    },
+
+    modelCloseWrap: {
+        flexDirection: "row",
+        borderBottomWidth: 1,
+        borderColor: Variables.TextFieldColor,
+        paddingBottom: 15,
+        marginBottom: 15,
+        alignItems: "center",
+    },
+
+     modelFilterHeading: {
+        flex: 1,
+        fontWeight: 600,
+        fontSize: Variables.BigTextSize,
+    },
+
+    modelClose: {
+        height: 30, 
+        width: 40,  
+        flexDirection: "row", 
+        justifyContent: "flex-end",
     },
 
     modelFilterItemWrap: {
@@ -85,11 +102,16 @@ const modalstyle = StyleSheet.create({
         paddingHorizontal: 20,
         borderRadius: 5,
     },
+     ApplyButtonWrap: {
+       flexDirection: "row", 
+       justifyContent: "flex-end", 
+       marginTop: 30
+    },
     ApplyButton: {
-        backgroundColor: Variables.SuccessColor,
-        paddingVertical: 10,
-        paddingHorizontal: 20,
-        borderRadius: 5,
+        borderWidth: 1,
+        borderRadius: 25, 
+        paddingHorizontal: 15, 
+        paddingVertical: 5
     },
     closeButtonText: {
         color: "#fff",

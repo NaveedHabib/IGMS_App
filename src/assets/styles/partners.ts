@@ -4,38 +4,42 @@ import Variables from "../../../modules/Variables";
 const style = StyleSheet.create({
     PageWrap: {
         flex: 1,
-        backgroundColor: "white",
+        paddingTop: 20,
     },
 
     PageFilterWrap: {
-        padding: 15,
+        paddingHorizontal: 15,
+        marginBottom: 20,
         flexDirection: 'row',
         alignItems: 'center',
+        gap: 5,
     },
 
     PageFilterField: {
-        width: "65%",
-        borderWidth: 1,
-        borderColor: "silver",
         padding: 5,
-        fontSize: 16,
+        fontSize: Variables.SecondaryTextSize,
         borderRadius: 5,
         height: 40,
+        flex: 1,
+        color: Variables.Black,
     },
 
     PageFilterButtonWrap: {
         width: "35%",
-        paddingLeft: 15,
+        backgroundColor: Variables.PrimaryColor,
+        borderRadius: 50,
+        padding: 8,
+        height:37,
+        marginRight: 1,
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
     },
 
     PageFilterButtonText: {
-        backgroundColor: Variables.PrimaryColor,
         color: "white",
-        width: "100%",
         textAlign: "center",
-        fontSize: 16,
-        borderRadius: 5,
-        padding: 8,
+        fontSize: Variables.SecondaryTextSize,
     },
 
     PageFilterCategoryWrap: {
@@ -58,7 +62,7 @@ const style = StyleSheet.create({
         padding: 8,
     },
 
-       filterBookmarkWrap: {
+    filterBookmarkWrap: {
         borderWidth: 1,
         borderColor: "silver",
         textAlign: "center",
@@ -71,11 +75,11 @@ const style = StyleSheet.create({
         margin: "auto"
     },
 
-     agendaFilterWrap: {
+    agendaFilterWrap: {
         textAlign: "left",
         width: "100%"
     },
-    
+
     profilePictureWrap: {
         position: "relative",
         flexDirection: 'row',
@@ -83,16 +87,16 @@ const style = StyleSheet.create({
         justifyContent: "center",
         width: 120,
         height: 120,
-        borderColor: Variables.PrimaryColor,
-        borderWidth: 1,
+        backgroundColor: Variables.White,
+        borderColor: Variables.TextFieldColor,
+        borderWidth: 2,
         borderRadius: 100,
         overflow: "hidden",
         margin: "auto",
-        marginBottom: 15,
     },
 
     ProfilePictureText: {
-        fontSize: 35,
+        fontSize: Variables.BigTextSize,
         fontWeight: 600,
         color: Variables.PrimaryColor
     },
@@ -102,25 +106,20 @@ const style = StyleSheet.create({
         height: 120,
         margin: "auto",
         objectFit: "cover",
-        borderColor: Variables.PrimaryColor,
+        borderColor: Variables.TextFieldColor,
     },
 
     partnerCategoryWrap: {
     },
 
     partnerCategoryText: {
-        padding: 15,
-        paddingLeft: 20,
-        paddingRight: 20,
-        backgroundColor: Variables.PrimaryColor,
-        color: "white",
+        color: Variables.Black,
         fontWeight: 600,
-        fontSize: 14,
+        fontSize: Variables.PrimaryTextSize,
     },
 
     partnerContentWrap: {
-        paddingLeft: 15,
-        paddingRight: 15,
+        paddingHorizontal: 15,
     },
 
     partnerContentCategoryWrap: {
@@ -131,24 +130,28 @@ const style = StyleSheet.create({
 
     partnerWrap: {
         backgroundColor: Variables.PrimaryColorOpacity,
-        padding: 10,
-        borderRadius: 10,
+        paddingVertical: 10,
+        paddingHorizontal: 15,
+        borderRadius: 15,
         flexDirection: 'row',
-        alignItems: 'center',
+        alignItems: "center",
         marginBottom: 15,
-        width: "100%",
+        gap: 5,
     },
 
     partnerImageWrap: {
         width: 85,
         height: 85,
-        borderRadius: 5,
-        backgroundColor: "white",
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: Variables.TextFieldColor,
+        backgroundColor: Variables.White,
         padding: 5,
         position: "relative",
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: "center"
+        justifyContent: "center",
+        margin: "auto",
     },
 
     partnerImageText: {
@@ -164,9 +167,8 @@ const style = StyleSheet.create({
     },
 
     partnerContent: {
-        padding: 10,
-        width: "100%",
-        paddingRight: 85
+        padding: 5,
+        flex: 1,
     },
 
     partnerContentLabel: {
@@ -183,19 +185,16 @@ const style = StyleSheet.create({
 
     partnerContentName: {
         fontWeight: 600,
-        fontSize: 14,
-        marginBottom: 3,
+        fontSize: Variables.SecondaryTextSize,
     },
 
     partnerContentSubName: {
-        fontWeight: 600,
-        fontSize: 12,
-        color: Variables.BlackOpacity,
+        fontSize: Variables.SmallTextSize,
+        color: Variables.PlaceHolderColor,
     },
 
     PartnerDetailContentWrap: {
-        padding: 15,
-        marginTop: 10,
+        paddingHorizontal: 15,
     },
 
     partnerDetailImageWrap: {
@@ -238,45 +237,71 @@ const style = StyleSheet.create({
     PartnerDetailHeading: {
         textAlign: "center",
         fontWeight: 600,
-        fontSize: 16,
+        fontSize: Variables.BigTextSize,
         marginBottom: 5,
+        marginTop: 5,
     },
 
     PartnerDetailSubHeading: {
         textAlign: "center",
-        fontSize: 14,
+        fontSize: Variables.SecondaryTextSize,
         marginBottom: 5,
     },
 
     PartnerDetailLabel: {
         color: Variables.PrimaryColor,
+        fontWeight: 600,
         marginBottom: 5,
-        fontSize: 16,
+        fontSize: Variables.PrimaryTextSize,
     },
 
     PartnerDetailValue: {
-        fontSize: 14,
+        fontSize: Variables.SecondaryTextSize,
         marginBottom: 20,
     },
 
 
     AgendaContentWrap: {
         padding: 15,
-        borderTopWidth: 8,
-        borderBottomWidth: 8,
-        borderColor: Variables.GrayOpacity,
+        borderWidth: 1,
+        borderColor: Variables.TextFieldColor,
+        borderRadius: 12,
         position: "relative",
+        marginTop: 5,
+        marginBottom: 10,
+        backgroundColor: "#FAFAFA",
+        flexDirection: "row",
+        justifyContent: "center",
+        alignItems: "flex-start",
+        gap: 10,
+    },
+
+     MeetingContentWrap: {
+        padding: 15,
+        borderWidth: 1,
+        borderColor: Variables.TextFieldColor,
+        borderRadius: 12,
+        position: "relative",
+        marginTop: 5,
+        marginBottom: 10,
+        backgroundColor: "#FAFAFA",
     },
 
     shortBookmarkWrap: {
         position: "absolute",
-        top: 15,
-        right: 15,
+        top: 5,
+        right: 5,
+        zIndex: 1,
+        width: 30,
+        height: 30,
+        flexDirection: "row",
+        justifyContent: "flex-end"
     },
 
     AgendaContentTime: {
-        color: Variables.PrimaryColor,
-        marginBottom: 10,
+        color: Variables.Black,
+        fontWeight: 600,
+        fontSize: Variables.SecondaryTextSize,
     },
 
     AgendaContentTimeDifference: {
@@ -288,48 +313,52 @@ const style = StyleSheet.create({
 
     AgendaContentDiffernceWrapper: {
         flexDirection: 'row',
-        alignItems: 'center',
+        alignItems: "flex-start",
+        justifyContent: "flex-start",
+        gap: 5,
     },
 
     meetingHost: {
-        backgroundColor: Variables.BlackOpacity,
-        color: "white",
-        width: 120,
+        backgroundColor: Variables.White,
+        fontSize: Variables.SmallTextSize,
+        fontWeight: 600,
         textAlign: "center",
-        paddingTop: 5,
-        paddingBottom: 5,
+        width: 130,
+        paddingVertical: 2,
         borderRadius: 5,
-        marginBottom: 10,
-        fontSize: 12,
+        marginTop: 10
     },
 
     meetingStatus: {
-        position: "absolute",
-        top: 10,
-        right: 15,
         backgroundColor: Variables.PrimaryColor,
-        color: "white",
-        padding: 5,
-        paddingLeft: 15,
-        paddingRight: 15,
+        color: Variables.White,
+        paddingHorizontal: 15,
+        paddingVertical: 2,
         borderRadius: 5,
-        fontSize: 12,
-        // textTransform: "capitalize",
+        fontSize: Variables.SmallTextSize,
     },
 
     AgendaContentName: {
-        fontSize: 14,
+        fontSize: Variables.SecondaryTextSize,
+        marginBottom: 5
+    },
+
+    AgendaContentType: {
+        color: Variables.PlaceHolderColor,
+        fontSize: Variables.SmallTextSize,
+        marginBottom: 5,
     },
 
     AgendaContentHeading: {
-        fontSize: 16,
-        fontWeight: 600
+        fontSize: Variables.PrimaryTextSize,
+        fontWeight: 600,
+        marginBottom: 10,
     },
 
     AgendaContentLocationWrap: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginTop: 15
+        gap: 5,
     },
 
     AgendaContentLocation: {
@@ -348,7 +377,7 @@ const style = StyleSheet.create({
 
     disableArrowrap: {
         backgroundColor: "#ddd9d9",
-        padding: 10,
+        padding: 5,
         borderRadius: 5,
     },
 
@@ -360,7 +389,7 @@ const style = StyleSheet.create({
 
     enableArrowrap: {
         backgroundColor: Variables.PrimaryColor,
-        padding: 10,
+        padding: 5,
         borderRadius: 5,
     },
 
@@ -371,31 +400,27 @@ const style = StyleSheet.create({
     },
 
     paginationPageNo: {
-        fontSize: 22,
-        marginLeft: 10,
-        marginRight: 10,
+        fontSize: Variables.PrimaryTextSize,
+        marginHorizontal: 10,
     },
 
     MeetingButtonWrap: {
-        paddingLeft: 15,
-        paddingRight: 15,
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'flex-end',
+        justifyContent: 'center',
     },
 
     MeetingButton: {
         backgroundColor: Variables.PrimaryColor,
-        padding: 10,
-        paddingLeft: 20,
-        paddingRight: 20,
-        borderRadius: 5,
+        paddingHorizontal: 20,
+        paddingVertical: 10,
+        borderRadius: 25,
         marginBottom: 20,
     },
 
     MeetingButtonText: {
-        color: "white",
-        fontSize: 14,
+        color: Variables.White,
+        fontSize: Variables.SecondaryTextSize,
     },
 
     DeleteButtonWrap: {
@@ -428,7 +453,7 @@ const style = StyleSheet.create({
     },
 
     buttonGroup: {
-         flexDirection: 'row',
+        flexDirection: 'row',
         alignItems: 'center',
     },
 
@@ -438,9 +463,22 @@ const style = StyleSheet.create({
         right: 15,
     },
 
+    editMeetingWrap: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 2,
+        borderWidth: 1,
+        borderColor: Variables.PlaceHolderColor,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 5,
+    },
+
     editMeetingText: {
-        color: Variables.PrimaryColor,
-        fontSize: 16,
+        color: Variables.PlaceHolderColor,
+        fontSize: Variables.SmallTextSize,
+        fontWeight: 600,
     },
 
     buttonTab: {

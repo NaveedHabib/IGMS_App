@@ -9,6 +9,8 @@ const style = StyleSheet.create({
 
     ProfileContentWrap: {
         padding: 15,
+         flex: 1,
+        backgroundColor: "white",
     },
 
     profilePictureWrap: {

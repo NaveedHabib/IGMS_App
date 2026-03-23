@@ -4,7 +4,6 @@ import Variables from "../../../modules/Variables";
 const style = StyleSheet.create({
     PageWrap: {
         flex: 1,
-        backgroundColor: "white",
     },
     
     container: {

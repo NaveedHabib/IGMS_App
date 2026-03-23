@@ -1,10 +1,20 @@
-import { StyleSheet } from "react-native";
+import { Keyboard, StyleSheet } from "react-native";
 import Variables from "../../../modules/Variables";
 
 const style = StyleSheet.create({
     container: {
         flex: 1,
+        paddingHorizontal: 10,
         // backgroundColor: "#222"
+    },
+
+    topHeader:{
+        paddingHorizontal: 10,
+        paddingBottom: 10,
+        fontSize: Variables.BigTextSize,
+        fontWeight: 600,
+        backgroundColor: Variables.PrimaryColor,
+        marginBottom: 10
     },
 
     loginWrapper: {
@@ -44,46 +54,61 @@ const style = StyleSheet.create({
     },
 
     loginFormWrapper: {
-        position: "absolute",
-        bottom: 0,
+        // position: "absolute",
+        // bottom: 0,
         backgroundColor: "white",
         width: "100%",
-        padding: 20,
+        paddingHorizontal: 10,
+        paddingVertical: 30,
 
         borderTopLeftRadius: 25,
         borderTopRightRadius: 25,
     },
 
+    KeyboardClose: {
+          position: "absolute",
+        bottom: 0,
+    },
+
     loginFormLabel: {
         fontWeight: "bold",
-        fontSize: 16,
-        marginBottom: 10
+        fontSize: Variables.PrimaryTextSize,
+        textAlign: "center",
+        marginBottom: 20,
     },
 
     loginFormInput: {
         width: "100%",
         borderWidth: 1,
-        borderColor: "silver",
-        fontSize: 16,
-        borderRadius: 10,
-        height: 40,
-        padding: 5,
+        color: Variables.BlackOpacity,
+        borderColor: Variables.TextFieldColor,
+        fontSize: Variables.SecondaryTextSize,
+        borderRadius: 25,
+        height: 50,
+        padding: 10,
+        marginBottom: 5,
     },
 
     loginFormError: {
         color: Variables.DangerColor,
-        fontWeight: 600,
+        marginBottom: 5,
+        paddingHorizontal: 5
+    },
+
+     loginFormSuccess: {
+        color: Variables.SuccessColor,
+        marginBottom: 5,
+        paddingHorizontal: 5
     },
 
     loginFormSubmit: {
         width: "100%",
         backgroundColor: Variables.PrimaryColor,
-        fontSize: 18,
+        fontSize: Variables.SecondaryTextSize,
         textAlign: "center",
         color: "white",
-        padding: 10,
+        padding: 15,
         borderRadius: 25,
-        marginTop: 15,
     },
 
     buttonGroup: {
@@ -105,7 +130,7 @@ const style = StyleSheet.create({
 
     buttonTabActive: {
         backgroundColor: Variables.PrimaryColor,
-        color: "white",
+        marginBottom: 10
     },
 
     eventImage: {

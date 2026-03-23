@@ -1,6 +1,6 @@
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { StackNavigationProp } from "@react-navigation/stack";
-import { Button, Image, Modal, ScrollView, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native"
+import { ActivityIndicator, Button, Image, ImageBackground, Keyboard, KeyboardAvoidingView, Modal, Platform, ScrollView, StatusBar, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native"
 import { RootStackParamList } from "../AppNavigator";
 import FooterComponent from "../../components/FooterComponent";
 import style from "../../assets/styles/partners";
@@ -10,12 +10,16 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import HeaderComponent from "../../components/HeaderComponent";
 import axios from "axios";
 import Globals from "../../../modules/Globals";
-import LoaderComponent from "../../components/LoaderComponent";
 import SpeakerAPIViewModel from "../../../sysmodels/SpeakerModel";
 import GenericModel from "../../../sysmodels/GenericModel";
 import modalstyle from "../../assets/styles/modal";
-import { BoxImage } from "../../components/ImageComponent";
+import { BoxImage, RoundImage } from "../../components/ImageComponent";
 import ActiveEventModel from "../../../sysmodels/activeEventModel";
+import loginModel from "../../../sysmodels/loginModel";
+import genericStyle from "../../assets/styles/generic";
+import Ionicons from "react-native-vector-icons/Ionicons";
+import Variables from "../../../modules/Variables";
+import SpeakerListSkeleton from "./listskeleton";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'Speakers'>;
 
@@ -23,26 +27,27 @@ export default function Speakers() {
 
     const navigation = useNavigation<NavigationProp>();
 
-    const [partners, setPartnes] = useState<Array<SpeakerAPIViewModel>>();
+    const [loggedData, setLoggedinData] = useState<loginModel>();
+
+    const [loading, setLoading] = useState(true);
+    const [btnLoading, setBtnLoading] = useState(false);
+
+    const [speakers, setSpeakers] = useState<Array<SpeakerAPIViewModel>>();
 
     const [keySearch, setKeySearch] = useState("");
 
-    const [isLoaded, setIsLoaded] = useState(false);
+    const [isTop, setIsTop] = useState(true);
 
-    const [uniqueId, setUniqueId] = useState("");
-
-    const [userId, setUserId] = useState("");
-
-    const [ActiveEvent, setActiveEvent] = useState<ActiveEventModel>();
-
-    const previousRoute = { name: "Dashboard", params: {} };
+    const handleScroll = (event: { nativeEvent: { contentOffset: { y: any; }; }; }) => {
+        const offsetY = event.nativeEvent.contentOffset.y;
+        setIsTop(offsetY <= 30);
+    };
 
     useEffect(() => {
         const checkLoggedIn = async () => {
-            const loggedData = await Helpers.GetLoggedData();
+            const loggedData: loginModel = await Helpers.GetLoggedData();
             if (loggedData) {
-                setUniqueId(loggedData.uniqueId);
-                setUserId(loggedData.id);
+                setLoggedinData(loggedData);
             } else {
                 if (!navigation.isFocused()) return; // prevent loop
                 navigation.replace("Events"); // use replace instead of navigate
@@ -52,92 +57,172 @@ export default function Speakers() {
     }, []);
 
     useEffect(() => {
-        if (!uniqueId) return; // only run if eventId is set
-        axios.get(`${Globals.API_URL}Generic/Events?name=${Globals.App_Name}`)
-            .then((r: any) => {
-                const response: Array<ActiveEventModel> = r.data;
-                const find = response.find(f => f.UniqueId == uniqueId);
-
-                if (find) {
-                    setActiveEvent(find);
-                } else {
-                    if (navigation.isFocused()) {
-                        navigation.replace("Events");
-                    }
-                }
-            });
-    }, [uniqueId]);
-
-    useEffect(() => {
-        if (ActiveEvent) {
+        if (loggedData) {
             SearchSpeakers();
         }
-    }, [ActiveEvent]);
+    }, [loggedData]);
 
     function SearchSpeakers() {
-        axios.get(`${Globals.Speakers_API_URL}website/GetApprovedSpeakers?eventid=${ActiveEvent?.EventId}&keyword=${keySearch}`).then((r: any) => {
+        axios.get(`${Globals.Speakers_API_URL}website/GetApprovedSpeakers?eventid=${loggedData?.event.EventId}&keyword=${keySearch}`).then((r: any) => {
             const response: Array<SpeakerAPIViewModel> = r.data;
-            setPartnes(response);
-            setIsLoaded(true);
+            setSpeakers(response);
+            setLoading(false);
+            setBtnLoading(false);
         })
     }
 
     return (
-        <View style={style.PageWrap}>
+        loading ? (
+            <SpeakerListSkeleton />
+        ) : (
+            <View style={genericStyle.screenWrapper}>
 
-            <HeaderComponent heading={"Speakers"} previousRoute={previousRoute} primaryColor={ActiveEvent?.PrimaryColor} />
+                <StatusBar barStyle="light-content" backgroundColor={isTop ? "transparent" : Variables.Black} translucent />
 
-            <View style={{ marginTop: 50, flex: 1 }}>
-                <ScrollView>
+                <ScrollView
+                    onScroll={handleScroll}
+                    contentContainerStyle={{ flexGrow: 1 }}
+                    keyboardShouldPersistTaps="handled"
+                >
+                    <View style={[genericStyle.screenHeader, { paddingTop: 0 }]}>
 
-                    <View style={[style.PageFilterWrap]}>
-                        <TextInput
-                            value={keySearch}
-                            onChangeText={setKeySearch}
-                            style={style.PageFilterField}
-                            placeholder="Search..."
-                            placeholderTextColor="#888"
-                        />
+                        <ImageBackground
+                            source={{ uri: loggedData?.event.PageBackground }}
+                            style={{
+                                width: "100%",
+                                justifyContent: "center",
+                            }}
+                            resizeMode="cover"
+                        >
 
-                        <TouchableOpacity style={style.PageFilterButtonWrap} onPress={() => {
-                            setIsLoaded(false);
-                            SearchSpeakers()
-                        }}>
-                            <Text style={[style.PageFilterButtonText, { backgroundColor: ActiveEvent?.PrimaryColor }]}>Search</Text>
-                        </TouchableOpacity>
-                    </View>
-
-                    <View style={style.partnerContentWrap}>
-                        {
-                            partners?.map((p: any, index: number) => {
-                                var item: SpeakerAPIViewModel = p;
-                                return (
-                                    <TouchableOpacity key={`speaker-${index}`} onPress={(e) => navigation.replace("SpeakersDetail", { id: item.RegistrationID })}>
-                                        <View style={[style.partnerWrap, { backgroundColor: ActiveEvent?.PrimaryColorOpacity }]}>
-                                            {
-                                                BoxImage(item.Image, `${item.FirstName} ${item.LastName}`)
-                                            }
-                                            <View style={style.partnerContent}>
-                                                <Text style={style.partnerContentName}>{item.FirstName} {item.LastName}</Text>
-                                                <Text style={style.partnerContentSubName}>{item.Designation}</Text>
-                                                <Text style={style.partnerContentSubName}>{item.Company}</Text>
-                                            </View>
-                                        </View>
+                            <View style={{
+                                flexDirection: "row",
+                                gap: 10,
+                                alignItems: "center",
+                                position: "relative",
+                                top: 55,
+                                left: 15
+                            }}>
+                                <View style={{
+                                    backgroundColor: Variables.White,
+                                    borderRadius: 50,
+                                    padding: 5,
+                                    borderColor: "#00000010",
+                                    borderWidth: 2,
+                                    display: "flex",
+                                    alignItems: "center"
+                                }}>
+                                    <TouchableOpacity onPress={(e) => {
+                                        navigation.goBack();
+                                    }}>
+                                        <Ionicons
+                                            style={{
+                                                height: 25,
+                                                width: 25,
+                                            }}
+                                            name={"arrow-back-outline"} size={25} color={loggedData?.event.PrimaryColor} />
                                     </TouchableOpacity>
-                                )
-                            })
-                        }
+                                </View>
+
+                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>Speakers</Text>
+                            </View>
+
+                            <View style={{ paddingHorizontal: 15 }}>
+                                <View style={{
+                                    marginTop: 75,
+                                    marginBottom: 20,
+                                    borderTopWidth: 1,
+                                    borderColor: Variables.White,
+                                }}></View>
+                            </View>
+
+                            <View style={[style.PageFilterWrap]}>
+                                <View style={{
+                                    backgroundColor: Variables.White,
+                                    flex: 1,
+                                    borderRadius: 50,
+                                    flexDirection: "row",
+                                    alignItems: "center",
+                                    paddingLeft: 15,
+                                    overflow: "hidden"
+                                }}>
+
+                                    <Ionicons
+                                        style={{
+                                            height: 25,
+                                            width: 25,
+                                        }}
+                                        name={"search-outline"} size={25} color={Variables.PlaceHolderColor} />
+
+                                    <TextInput
+                                        value={keySearch}
+                                        onChangeText={setKeySearch}
+                                        style={style.PageFilterField}
+                                        placeholder="Search..."
+                                        placeholderTextColor={Variables.PlaceHolderColor}
+                                    />
+
+                                    <TouchableOpacity style={[style.PageFilterButtonWrap, { backgroundColor: loggedData?.event?.PrimaryColor, opacity: loading ? 0.7 : 1 }]}
+                                        disabled={btnLoading}
+                                        onPress={() => {
+                                            setBtnLoading(true);
+                                            Keyboard.dismiss();
+                                            SearchSpeakers();
+                                        }}>
+                                        {btnLoading ? <ActivityIndicator color={Variables.White} /> : <Text style={{ color: Variables.White, textAlign: "center" }}>Search</Text>}
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+                        </ImageBackground>
+
+
+                        <View style={style.PageWrap}>
+                            <View style={style.partnerContentWrap}>
+                                {
+                                    speakers?.map((p: any, index: number) => {
+                                        var item: SpeakerAPIViewModel = p;
+                                        return (
+                                            <TouchableOpacity key={`speaker-${index}`} onPress={(e) => navigation.navigate("SpeakersDetail", { id: item.RegistrationID })}>
+                                                <View style={[style.partnerWrap, { backgroundColor: loggedData?.event.PrimaryColorOpacity }]}>
+                                                    {
+                                                        RoundImage(item.Image, `${item.FirstName} ${item.LastName}`, 75)
+                                                    }
+                                                    <View style={style.partnerContent}>
+                                                        <Text style={style.partnerContentName}>{item.FirstName} {item.LastName}</Text>
+                                                        <Text
+                                                            numberOfLines={1}
+                                                            ellipsizeMode="tail"
+                                                            style={[style.partnerContentSubName, { width: "100%" }]}>{item.Designation}</Text>
+                                                        <Text
+                                                            numberOfLines={1}
+                                                            ellipsizeMode="tail"
+                                                            style={[style.partnerContentSubName, { width: "100%" }]}>{item.Company}</Text>
+                                                    </View>
+
+                                                    <View style={{
+                                                        borderColor: loggedData?.event.PrimaryColor,
+                                                        borderRadius: 50,
+                                                        borderWidth: 1,
+                                                        padding: 2
+                                                    }}>
+                                                        <Ionicons
+                                                            style={{
+                                                                height: 25,
+                                                                width: 25,
+                                                            }}
+                                                            name={"arrow-forward-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                                    </View>
+                                                </View>
+                                            </TouchableOpacity>
+                                        )
+                                    })
+                                }
+                            </View>
+                        </View>
                     </View>
-
                 </ScrollView>
+                <FooterComponent activeTab={"Home"} />
             </View>
-            <FooterComponent userId={userId} activeEvent={ActiveEvent} />
-
-            {
-                !isLoaded && (
-                    <LoaderComponent />
-                )
-            }
-        </View>
+        )
     )
 }

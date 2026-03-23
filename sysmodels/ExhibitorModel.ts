@@ -12,6 +12,7 @@ export class ExhibitorModel {
     public project_interest!: string;
     public fascia_name!: string;
     public linkedin!: string;
+    public ExhibitorReferenceCode!: string;
     
     public products!: ProductsViewModel[];
     public brochures!: BrochureViewModel[];

@@ -2,22 +2,20 @@
  * @format
  */
 
+import React from 'react';
 import { AppRegistry } from 'react-native';
 import App from './App';
 import { name as appName } from './app.json';
 import 'react-native-gesture-handler';
-import messaging from '@react-native-firebase/messaging';
 
-try{
-  messaging().setBackgroundMessageHandler(async remoteMessage => {
-    debugger
-    
-        console.log('Message handled in the background!', remoteMessage);
-      });
-}
-catch(e){
+import { Provider } from 'react-redux';
+import store from './redux/store';
 
-}
+// ✅ Wrap with Redux Provider
+const Root = () => (
+  <Provider store={store}>
+    <App />
+  </Provider>
+);
 
-
-AppRegistry.registerComponent(appName, () => App);
+AppRegistry.registerComponent(appName, () => Root);

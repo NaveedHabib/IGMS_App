@@ -1,6 +1,6 @@
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { StackNavigationProp } from "@react-navigation/stack";
-import { Button, Dimensions, Image, Modal, ScrollView, Text, TouchableOpacity, View } from "react-native"
+import { ActivityIndicator, Button, Dimensions, Image, ImageBackground, Modal, ScrollView, StatusBar, Text, TouchableOpacity, View } from "react-native"
 import { RootStackParamList } from "../AppNavigator";
 import FooterComponent from "../../components/FooterComponent";
 import React, { useEffect, useState } from "react";
@@ -9,10 +9,14 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import HeaderComponent from "../../components/HeaderComponent";
 import axios from "axios";
 import Globals from "../../../modules/Globals";
-import style from "../../assets/styles/dashboard";
+import style from "../../assets/styles/partners";
 import WebView from "react-native-webview";
-import LoaderComponent from "../../components/LoaderComponent";
 import ActiveEventModel, { EventItemModel } from "../../../sysmodels/activeEventModel";
+import loginModel from "../../../sysmodels/loginModel";
+import genericStyle from "../../assets/styles/generic";
+import AttendeesListSkeleton from "../Attendees/listskeleton";
+import Variables from "../../../modules/Variables";
+import Ionicons from "react-native-vector-icons/Ionicons";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'Dashboard'>;
 
@@ -23,25 +27,26 @@ export default function IframeScreen() {
     const route = useRoute();
     const { id } = route.params as { id: number };
 
-    const [uniqueId, setUniqueId] = useState("");
+    const [loggedData, setLoggedinData] = useState<loginModel>();
 
-    const [userId, setUserId] = useState("");
+    const [loading, setLoading] = useState(true);
 
-    const [ActiveEvent, setActiveEvent] = useState<ActiveEventModel>();
     const [ActiveEventItem, setActiveEventItem] = useState<EventItemModel>();
 
-    const [isLoaded, setIsLoaded] = useState(false);
+    const [isTop, setIsTop] = useState(true);
 
-    const { height } = Dimensions.get("window");
+    const { width, height } = Dimensions.get('window');
 
-    const previousRoute = { name: "Dashboard", params: {} };
+    const handleScroll = (event: { nativeEvent: { contentOffset: { y: any; }; }; }) => {
+        const offsetY = event.nativeEvent.contentOffset.y;
+        setIsTop(offsetY <= 30);
+    };
 
     useEffect(() => {
         const checkLoggedIn = async () => {
-            const loggedData = await Helpers.GetLoggedData();
+            const loggedData: loginModel = await Helpers.GetLoggedData();
             if (loggedData) {
-                setUniqueId(loggedData.uniqueId);
-                setUserId(loggedData.id);
+                setLoggedinData(loggedData);
             } else {
                 if (!navigation.isFocused()) return; // prevent loop
                 navigation.replace("Events"); // use replace instead of navigate
@@ -51,64 +56,97 @@ export default function IframeScreen() {
     }, []);
 
     useEffect(() => {
-        if (!uniqueId) return; // only run if eventId is set
-        axios.get(`${Globals.API_URL}Generic/Events?name=${Globals.App_Name}`)
-            .then((r: any) => {
-                const response: Array<ActiveEventModel> = r.data;
-                const find = response.find(f => f.UniqueId == uniqueId);
+        if (loggedData) {
+            GetItem();
+        }
+    }, [loggedData]);
 
-                if (find) {
-                    setActiveEvent(find);
 
-                    var item = find.Items.find((f => f.Id == id));
-                    if (item) {
-                        setActiveEventItem(item);
-                        setIsLoaded(true);
-                    }
-                    else {
-                        if (navigation.isFocused()) {
-                            navigation.replace("Dashboard");
-                        }
-                    }
-                } else {
-                    if (navigation.isFocused()) {
-                        navigation.replace("Events");
-                    }
-                }
-            });
-    }, [uniqueId]);
+    function GetItem() {
+        var item = loggedData?.event.Items.find((f => f.Id == id));
+        if (item) {
+            setActiveEventItem(item);
+            setLoading(false);
+        }
+        else {
+            if (navigation.isFocused()) {
+                navigation.replace("Dashboard");
+            }
+        }
+    }
 
     return (
-        <>
-            <View style={{flex:1, backgroundColor: "white"}}>
+        loading ? (
+            <AttendeesListSkeleton />
+        ) : (
+            <View style={genericStyle.screenWrapper}>
 
-                <HeaderComponent heading={ActiveEventItem?.Name} previousRoute={previousRoute} primaryColor={ActiveEvent?.PrimaryColor} />
-                    {
-                        isLoaded && (
-                            <View style={{ flex:1, marginTop: 65 }}>
-                                {
-                                    ActiveEventItem?.Link && (
-                                        <WebView
-                                            source={{ uri: ActiveEventItem.Link }}
-                                            style={{ flex: 1 }}
-                                            javaScriptEnabled={true}
-                                            domStorageEnabled={true}
-                                        />
-                                    )
-                                }
+                <StatusBar barStyle="light-content" backgroundColor={isTop ? "transparent" : Variables.Black} translucent />
 
+                    <View style={[genericStyle.screenHeader, { paddingTop: 0 }]}>
+
+                        <ImageBackground
+                            source={{ uri: loggedData?.event.PageShortBackground }}
+                            style={{
+                                width: "100%",
+                                justifyContent: "center",
+                            }}
+                            resizeMode="cover"
+                        >
+
+                            <View style={{
+                                flexDirection: "row",
+                                gap: 10,
+                                alignItems: "center",
+                                position: "relative",
+                                top: 55,
+                                left: 15
+                            }}>
+                                <View style={{
+                                    backgroundColor: Variables.White,
+                                    borderRadius: 50,
+                                    padding: 5,
+                                    borderColor: "#00000010",
+                                    borderWidth: 2,
+                                    display: "flex",
+                                    alignItems: "center"
+                                }}>
+                                    <TouchableOpacity onPress={(e) => {
+                                        navigation.goBack();
+                                    }}>
+                                        <Ionicons
+                                            style={{
+                                                height: 25,
+                                                width: 25,
+                                            }}
+                                            name={"arrow-back-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                    </TouchableOpacity>
+                                </View>
+
+                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>{ActiveEventItem?.Name}</Text>
                             </View>
-                        )
-                    }
 
-                  <FooterComponent userId={userId} activeEvent={ActiveEvent} />
+                            <View style={{ paddingHorizontal: 15 }}>
+                                <View style={{
+                                    marginTop: 90,
+                                }}></View>
+                            </View>
 
-                {
-                    !isLoaded && (
-                        <LoaderComponent />
-                    )
-                }
+                        </ImageBackground>
+
+                        <View style={{ paddingTop: 20, backgroundColor: Variables.White, height: height }}>
+                            {
+                                ActiveEventItem?.Link && (
+                                    <WebView
+                                        source={{ uri: ActiveEventItem.Link }}
+                                        style={{ flex: 1, backgroundColor: Variables.White }}
+                                        scrollEnabled={true}
+                                    />
+                                )
+                            }
+                        </View>
+                    </View>
             </View>
-        </>
+        )
     )
 }

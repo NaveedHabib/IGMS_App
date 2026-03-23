@@ -38,6 +38,7 @@ export class AgendaModel {
     public SessionName!: string;
     public StartTime!: string;
     public EndTime!: string;
+    public Date!: Date;
     public Description!: string;
     public RoomID!: number;
     public Room!: string;

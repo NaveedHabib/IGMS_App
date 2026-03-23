@@ -1,6 +1,6 @@
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { StackNavigationProp } from "@react-navigation/stack";
-import { Button, Image, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native"
+import { ActivityIndicator, Button, Image, ImageBackground, Keyboard, KeyboardAvoidingView, Modal, Platform, ScrollView, StatusBar, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native"
 import { RootStackParamList } from "../AppNavigator";
 import FooterComponent from "../../components/FooterComponent";
 import style from "../../assets/styles/partners";
@@ -10,14 +10,17 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import HeaderComponent from "../../components/HeaderComponent";
 import axios from "axios";
 import Globals from "../../../modules/Globals";
-import LoaderComponent from "../../components/LoaderComponent";
 import { InterestSectorsViewModel, RegistrantsListViewModel, RegistrantViewModel } from "../../../sysmodels/AttendeesModel";
 import { GenericDataModel } from "../../../sysmodels/GenericModel";
 import modalstyle from "../../assets/styles/modal";
-import { BoxImage } from "../../components/ImageComponent";
+import { BoxImage, RoundImage } from "../../components/ImageComponent";
 import ActiveEventModel from "../../../sysmodels/activeEventModel";
 import CheckBox from "@react-native-community/checkbox";
 import Variables from "../../../modules/Variables";
+import loginModel from "../../../sysmodels/loginModel";
+import genericStyle from "../../assets/styles/generic";
+import Ionicons from "react-native-vector-icons/Ionicons";
+import AttendeesListSkeleton from "./listskeleton";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'Attendees'>;
 
@@ -25,7 +28,12 @@ export default function Attendees() {
 
     const navigation = useNavigation<NavigationProp>();
 
-    const [partners, setPartnes] = useState<RegistrantsListViewModel>();
+    const [loggedData, setLoggedinData] = useState<loginModel>();
+
+    const [loading, setLoading] = useState(true);
+    const [btnLoading, setBtnLoading] = useState(false);
+
+    const [registrants, setRegistrants] = useState<RegistrantsListViewModel>();
 
     const [keySearch, setKeySearch] = useState("");
 
@@ -36,38 +44,19 @@ export default function Attendees() {
     const [interestedSectors, setInterestedSectors] = useState<string[]>([]);
 
     const [selectedSectors, setSelectedSectors] = useState<string[]>([]);
-    const toggleCheckbox = (id: string) => {
-        if (selectedSectors.includes(id)) {
-            // remove if already selected
-            setSelectedSectors(selectedSectors.filter((item) => item !== id));
-        } else {
-            // add new
-            setSelectedSectors([...selectedSectors, id]);
-        }
+
+    const [isTop, setIsTop] = useState(true);
+
+    const handleScroll = (event: { nativeEvent: { contentOffset: { y: any; }; }; }) => {
+        const offsetY = event.nativeEvent.contentOffset.y;
+        setIsTop(offsetY <= 30);
     };
-
-    const [packages, setPackages] = useState<GenericDataModel[]>();
-    const [filterPackage, setFilterPackage] = useState("All Packages");
-    const [filterPackageModalVisible, setFilterPackageModalVisible] = useState(false);
-
-    const [isLoaded, setIsLoaded] = useState(false);
-
-    const [isSelectedInterestExecuted, setSelectedInterestExecuted] = useState(false);
-
-    const [uniqueId, setUniqueId] = useState("");
-
-    const [userId, setUserId] = useState("");
-
-    const [ActiveEvent, setActiveEvent] = useState<ActiveEventModel>();
-
-    const previousRoute = { name: "Dashboard", params: {} };
 
     useEffect(() => {
         const checkLoggedIn = async () => {
-            const loggedData = await Helpers.GetLoggedData();
+            const loggedData: loginModel = await Helpers.GetLoggedData();
             if (loggedData) {
-                setUniqueId(loggedData.uniqueId);
-                setUserId(loggedData.id);
+                setLoggedinData(loggedData);
             } else {
                 if (!navigation.isFocused()) return; // prevent loop
                 navigation.replace("Events"); // use replace instead of navigate
@@ -77,318 +66,433 @@ export default function Attendees() {
     }, []);
 
     useEffect(() => {
-        if (!uniqueId) return; // only run if eventId is set
-        axios.get(`${Globals.API_URL}Generic/Events?name=${Globals.App_Name}`)
-            .then((r: any) => {
-                const response: Array<ActiveEventModel> = r.data;
-                const find = response.find(f => f.UniqueId == uniqueId);
-
-                if (find) {
-                    setActiveEvent(find);
-                } else {
-                    if (navigation.isFocused()) {
-                        navigation.replace("Events");
-                    }
-                }
-            });
-    }, [uniqueId]);
-
-    useEffect(() => {
-        if (ActiveEvent) {
-            axios.get(`${Globals.API_URL}Registration/GetPackages?eventid=${ActiveEvent.EventId}`).then((r: any) => {
-                const response: Array<GenericDataModel> = r.data;
-                setPackages(response);
-            })
+        if (loggedData) {
+            const interestedIn = loggedData.userdata?.InterestedIn
+                ? loggedData.userdata.InterestedIn.split(',').map(item => item.trim())
+                : [];
+            setSelectedSectors(interestedIn);
+            GetInterestedSectors();
         }
-    }, [ActiveEvent]);
+    }, [loggedData]);
 
     useEffect(() => {
-        if (userId) {
-            axios.get(`${Globals.API_URL}Registration/InterestedSectors?user_id=${userId}`).then((r: any) => {
-                const response: Array<string> = r.data;
+        if (interestedSectors) {
+            filterList();
+        }
+    }, [interestedSectors, pageNo]);
+
+
+    function GetInterestedSectors() {
+        axios.get(`${Globals.API_URL}Registration/InterestedSectors?user_id=${loggedData?.id}`).then((r: any) => {
+            const response: Array<string> = r.data;
+            if (response && response.length > 0) {
                 setInterestedSectors(response);
-            })
+            }
+            else {
+                filterList();
+            }
+        })
+    }
 
-            axios.get(`${Globals.API_URL}Registration/MyInterestedSectors?user_id=${userId}`).then((r: any) => {
-                const response: Array<string> = r.data;
-                setSelectedSectors(response);
-                setSelectedInterestExecuted(true);
-            })
-        }
-    }, [userId]);
-
-    useEffect(() => {
-        if (uniqueId && isSelectedInterestExecuted) {
-            searchAttendees();
-        }
-    }, [pageNo, filterPackage, uniqueId, isSelectedInterestExecuted]);
-
-    function searchAttendees() {
-        axios.post(`${Globals.API_URL}Registration/FilterAttendees?user_id=${userId}&package=${filterPackage}&page=${pageNo}&keysearch=${keySearch}`, {
+    function filterList() {
+        axios.post(`${Globals.API_URL}Registration/GetAttendees?user_id=${loggedData?.id}&eventid=${loggedData?.event.EventId}&page=${pageNo}&keysearch=${keySearch}`, {
             "sectors": selectedSectors,
         })
             .then((response: any) => {
                 var data: RegistrantsListViewModel = response.data;
-                setPartnes(data);
-                setIsLoaded(true);
+                setRegistrants(data);
+                setBtnLoading(false);
+                setLoading(false);
             })
     }
 
-    function FilterSectors() {
-        searchAttendees();
-    }
-
     return (
-        <View style={style.PageWrap}>
-            <HeaderComponent heading={"Matchmaking/Meetings"} previousRoute={previousRoute} primaryColor={ActiveEvent?.PrimaryColor} />
+        loading ? (
+            <AttendeesListSkeleton />
+        ) : (
+            <View style={genericStyle.screenWrapper}>
 
-            <View style={{ marginTop: 65, flex: 1 }}>
-                <ScrollView>
+                <StatusBar barStyle="light-content" backgroundColor={isTop ? "transparent" : Variables.Black} translucent />
 
-                    <View style={[style.PageFilterCategoryWrap, { paddingRight: 10, flexDirection: 'row', alignItems: 'center' }]}>
-                        <TouchableOpacity style={{ width: selectedSectors == null ? "100%" : "80%" }} onPress={() => setFilterPackageModalVisible(true)}>
-                            <Text style={[style.PageFilterCategoryButtonText, { flex: 1, textAlignVertical: "center" }]}>{filterPackage}</Text>
-                        </TouchableOpacity>
+                <ScrollView
+                    onScroll={handleScroll}
+                    contentContainerStyle={{ flexGrow: 1 }}
+                    keyboardShouldPersistTaps="handled"
+                >
+                    <View style={[genericStyle.screenHeader, { paddingTop: 0 }]}>
 
-                        {
-                            selectedSectors != null && (
-                                <TouchableOpacity style={{ width: "20%", paddingLeft: 15, paddingRight: 10 }} onPress={() => {
-                                    setFilterModalVisible(true);
-                                }}>
-                                    <View style={style.filterBookmarkWrap}>
-                                        <Image style={style.filterBookmark} source={require("../../assets/imgs/icons/filter.png")} />
-                                    </View>
-                                </TouchableOpacity>
-                            )
-                        }
-
-                    </View>
-
-                    <View style={style.PageFilterWrap}>
-
-                        <TextInput
-                            value={keySearch}
-                            onChangeText={setKeySearch}
-                            style={style.PageFilterField}
-                            placeholder="Search..."
-                            placeholderTextColor="#888"
-                        />
-
-                        <TouchableOpacity style={style.PageFilterButtonWrap} onPress={() => {
-                            setIsLoaded(false);
-                            if (pageNo == 1) {
-                                searchAttendees();
-                            }
-                            else {
-                                setPageNo(1);
-                            }
-                        }}>
-                            <Text style={[style.PageFilterButtonText, { backgroundColor: ActiveEvent?.PrimaryColor }]}>Search</Text>
-                        </TouchableOpacity>
-                    </View>
-
-                    <View style={style.partnerContentWrap}>
-                        {
-                            partners?.data.map((p: any, index: number) => {
-                                var item: RegistrantViewModel = p;
-                                return (
-                                    <TouchableOpacity key={`attendee-${index}`} onPress={(e) => navigation.replace("AttendeesDetail", { id: item.RegisterFormID.toString() })}>
-                                        <View style={[style.partnerWrap, { backgroundColor: ActiveEvent?.PrimaryColorOpacity }]}>
-                                            {
-                                                BoxImage(item.ProfilePicture, `${item.FirstName} ${item.LastName}`)
-                                            }
-                                            <View style={style.partnerContent}>
-                                                <Text style={style.partnerContentName}>{item.FirstName} {item.LastName}</Text>
-                                                <Text style={style.partnerContentSubName}>{item.JobTitle}</Text>
-                                                <Text style={style.partnerContentSubName}>{item.Company}</Text>
-                                                {
-                                                    selectedSectors != null && (
-                                                        <Text style={[style.partnerContentSubName,
-                                                        {
-                                                            color: "white",
-                                                            backgroundColor: Variables.BlackOpacity,
-                                                            fontSize: 12,
-                                                            paddingLeft: 10,
-                                                            paddingRight: 10,
-                                                            borderRadius: 5,
-                                                            marginTop: 5,
-                                                            alignSelf: "flex-start",
-                                                        }
-                                                        ]}>Match Score: {item.MatchingScore}</Text>
-                                                    )
-                                                }
-
-                                            </View>
-                                            <Text style={style.partnerContentLabel}>{item.AccessPackage}</Text>
-                                        </View>
-                                    </TouchableOpacity>
-                                )
-                            })
-                        }
-                    </View>
-
-                    <View style={style.PaginationWrap}>
-                        {
-                            partners?.pagination && (
-                                partners.pagination.current_page <= 1 ? (
-                                    <View style={style.disableArrowrap}>
-                                        <Image style={style.disableArrow} source={require("../../assets/imgs/icons/back-angle.png")} />
-                                    </View>
-                                ) : (
-                                    <TouchableOpacity onPress={(e) => {
-                                        setIsLoaded(false);
-                                        setPageNo(pageNo - 1);
-                                    }}>
-                                        <View style={[style.enableArrowrap, { backgroundColor: ActiveEvent?.PrimaryColor }]}>
-                                            <Image style={style.enableArrow} source={require("../../assets/imgs/icons/back-angle.png")} />
-                                        </View>
-                                    </TouchableOpacity>
-                                )
-                            )
-                        }
-
-                        <Text style={style.paginationPageNo}>
-                            {partners?.pagination.current_page}
-                        </Text>
-
-                        {
-                            partners?.pagination && (
-                                partners.pagination.current_page >= partners.pagination.total_pages ? (
-                                    <View style={style.disableArrowrap}>
-                                        <Image style={style.disableArrow} source={require("../../assets/imgs/icons/next-angle.png")} />
-                                    </View>
-                                ) : (
-                                    <TouchableOpacity onPress={(e) => {
-                                        setIsLoaded(false);
-                                        setPageNo(pageNo + 1);
-                                    }}>
-                                        <View style={[style.enableArrowrap, { backgroundColor: ActiveEvent?.PrimaryColor }]}>
-
-                                            <Image style={style.enableArrow} source={require("../../assets/imgs/icons/next-angle.png")} />
-                                        </View>
-                                    </TouchableOpacity>
-                                )
-                            )
-                        }
-
-                    </View>
-
-                </ScrollView>
-            </View>
-            <FooterComponent userId={userId} activeEvent={ActiveEvent} />
-
-            {/* Filter Day Popup Modal */}
-            <Modal
-                animationType="fade" // Options: "slide", "fade", "none"
-                transparent={true} // Makes background transparent
-                visible={filterPackageModalVisible}
-                onRequestClose={() => setFilterPackageModalVisible(false)} // Close on back button (Android)
-            >
-                <TouchableWithoutFeedback onPress={() => setFilterPackageModalVisible(false)}>
-                    <View style={modalstyle.modalBackground}>
-                        <View style={modalstyle.modalContainer}>
-                            <View style={modalstyle.modelFilterWrap}>
-                                <ScrollView>
-
-                                    <Text style={{ fontWeight: "600", fontSize: 18, marginBottom: 5 }}>Select Package:</Text>
-
-                                    {
-                                        packages?.map((d: any, index: number) => {
-                                            var item: GenericDataModel = d;
-                                            return (
-                                                <TouchableOpacity key={index} onPress={() => {
-                                                    if (item.Value != filterPackage) {
-                                                        setIsLoaded(false);
-                                                        setFilterPackage(item.Value);
-                                                        setPageNo(1);
-                                                    }
-                                                    setFilterPackageModalVisible(false);
-                                                }}>
-                                                    <Text style={modalstyle.modelFilterItemWrap}>{item.Label}</Text>
-                                                </TouchableOpacity>
-                                            )
-                                        })
-                                    }
-                                </ScrollView>
-
-                            </View>
-                        </View>
-                    </View>
-                </TouchableWithoutFeedback>
-            </Modal>
-
-            <Modal
-                animationType="fade" // Options: "slide", "fade", "none"
-                transparent={true} // Makes background transparent
-                visible={filterModalVisible}
-                onRequestClose={() => setFilterModalVisible(false)} // Close on back button (Android)
-            >
-                <View style={modalstyle.modalBackground}>
-                    <View style={modalstyle.modalContainer}>
-                        <TouchableOpacity
-                            onPress={() => setFilterModalVisible(false)}
-                            style={modalstyle.close}
+                        <ImageBackground
+                            source={{ uri: loggedData?.event.PageBackground }}
+                            style={{
+                                width: "100%",
+                                justifyContent: "center",
+                            }}
+                            resizeMode="cover"
                         >
-                            <Text style={{ fontSize: 12, fontWeight: "bold" }}>✕</Text>
-                        </TouchableOpacity>
-                        <View style={style.agendaFilterWrap}>
-                            <Text style={{ fontWeight: "600", fontSize: 18, marginBottom: 5 }}>Filter by sectors:</Text>
 
-                            <ScrollView
-                                nestedScrollEnabled={true}
-                                style={{ height: 300, marginBottom: 10 }}
-                                keyboardShouldPersistTaps="handled"
-                            >
-
-                                <View>
-                                    {
-                                        interestedSectors?.map((m: any, index: number) => {
-                                            var item: string = m;
-                                            var isChecked = false;
-
-                                            if (selectedSectors) {
-                                                isChecked = selectedSectors.includes(item);
-                                            }
-                                            return (
-                                                <View key={index} style={{ flexDirection: "row", alignItems: "flex-start", marginBottom: 5 }}>
-                                                    <CheckBox
-                                                        value={isChecked}
-                                                        onValueChange={() => toggleCheckbox(item)}
-                                                        tintColors={{ true: '#007AFF', false: '#999' }}
-                                                        style={{
-                                                            transform: Platform.OS === 'ios' ? [{ scaleX: 0.8 }, { scaleY: 0.8 }] : [],
-                                                            marginRight: 5,
-                                                        }}
-                                                    />
-                                                    <Text style={{ fontSize: 12, marginTop: 5 }}>{item}</Text>
-                                                </View>
-                                            )
-                                        })
-                                    }
-
+                            <View style={{
+                                flexDirection: "row",
+                                gap: 10,
+                                alignItems: "center",
+                                position: "relative",
+                                top: 55,
+                                left: 15
+                            }}>
+                                <View style={{
+                                    backgroundColor: Variables.White,
+                                    borderRadius: 50,
+                                    padding: 5,
+                                    borderColor: "#00000010",
+                                    borderWidth: 2,
+                                    display: "flex",
+                                    alignItems: "center"
+                                }}>
+                                    <TouchableOpacity onPress={(e) => {
+                                        navigation.goBack();
+                                    }}>
+                                        <Ionicons
+                                            style={{
+                                                height: 25,
+                                                width: 25,
+                                            }}
+                                            name={"arrow-back-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                    </TouchableOpacity>
                                 </View>
 
-                            </ScrollView>
+                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>Matchmaking</Text>
+                            </View>
 
-                            <TouchableOpacity
-                                onPress={(e) => {
-                                    setIsLoaded(false);
-                                    setFilterModalVisible(false)
-                                    FilterSectors();
-                                }}
+                            <View style={{ paddingHorizontal: 15 }}>
+                                <View style={{
+                                    marginTop: 75,
+                                    marginBottom: 20,
+                                    borderTopWidth: 1,
+                                    borderColor: Variables.White,
+                                }}></View>
+                            </View>
+
+                            <View style={[style.PageFilterWrap]}>
+                                <View style={{
+                                    backgroundColor: Variables.White,
+                                    flex: 1,
+                                    borderRadius: 50,
+                                    flexDirection: "row",
+                                    alignItems: "center",
+                                    paddingLeft: 15,
+                                    overflow: "hidden"
+                                }}>
+
+                                    <Ionicons
+                                        style={{
+                                            height: 25,
+                                            width: 25,
+                                        }}
+                                        name={"search-outline"} size={25} color={Variables.PlaceHolderColor} />
+
+                                    <TextInput
+                                        value={keySearch}
+                                        onChangeText={setKeySearch}
+                                        style={style.PageFilterField}
+                                        placeholder="Search..."
+                                        placeholderTextColor={Variables.PlaceHolderColor}
+                                    />
+
+                                    {/* <TouchableOpacity style={style.PageFilterButtonWrap} onPress={() => {
+                                        setLoading(true);
+                                        if (pageNo == 1) {
+                                            filterList();
+                                        }
+                                        else {
+                                            setPageNo(1);
+                                        }
+                                    }}>
+                                        <Text style={[style.PageFilterButtonText, { backgroundColor: loggedData?.event.PrimaryColor }]}>Search</Text>
+                                    </TouchableOpacity> */}
+                                    <TouchableOpacity style={[style.PageFilterButtonWrap, { backgroundColor: loggedData?.event?.PrimaryColor, opacity: loading ? 0.7 : 1 }]}
+                                        disabled={btnLoading}
+                                        onPress={() => {
+                                            // setLoading(true);
+                                            setBtnLoading(true);
+                                            Keyboard.dismiss();
+                                            if (pageNo == 1) {
+                                                filterList();
+                                            }
+                                            else {
+                                                setPageNo(1);
+                                            }
+                                        }}>
+                                        {btnLoading ? <ActivityIndicator color={Variables.White} /> : <Text style={{ color: Variables.White, textAlign: "center" }}>Search</Text>}
+                                    </TouchableOpacity>
+                                </View>
+
+                                {
+                                    interestedSectors.length > 0 && (
+                                        <TouchableOpacity onPress={(e) => {
+                                            setFilterModalVisible(true);
+                                        }}>
+                                            <View style={{ backgroundColor: Variables.White, borderRadius: "50%", padding: 5 }}>
+                                                <Ionicons
+                                                    style={{
+                                                        height: 25,
+                                                        width: 25,
+                                                    }}
+                                                    name={"options-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                            </View>
+                                        </TouchableOpacity>
+                                    )
+                                }
+
+
+                            </View>
+                        </ImageBackground>
+
+
+                        <View style={style.PageWrap}>
+                            <View style={style.partnerContentWrap}>
+                                {
+                                    registrants?.data.map((p: any, index: number) => {
+                                        var item: RegistrantViewModel = p;
+
+                                        var matchCount = 0;
+                                        if (item.BusinessNature) {
+                                            const businessNatureList = item.BusinessNature.split(",").map(x => x.trim().toLowerCase());
+
+                                            const matches = selectedSectors.filter(x =>
+                                                businessNatureList.includes(x.toLowerCase())
+                                            );
+
+                                            matchCount = matches.length;
+                                        }
+
+                                        return (
+                                            <TouchableOpacity key={`registrant-${index}`} onPress={(e) => navigation.navigate("AttendeesDetail", { id: item.RegisterFormID.toString() })}>
+                                                <View style={[style.partnerWrap, { paddingVertical: 20, backgroundColor: loggedData?.event.PrimaryColorOpacity }]}>
+                                                    {
+                                                        RoundImage(item.ProfilePicture, `${item.FirstName} ${item.LastName}`, 75)
+                                                    }
+                                                    <View style={style.partnerContent}>
+                                                        <Text style={style.partnerContentName}>{item.FirstName} {item.LastName}</Text>
+                                                        <Text
+                                                            numberOfLines={1}
+                                                            ellipsizeMode="tail"
+                                                            style={[style.partnerContentSubName, { width: "100%" }]}>{item.JobTitle}</Text>
+                                                        <Text
+                                                            numberOfLines={1}
+                                                            ellipsizeMode="tail"
+                                                            style={[style.partnerContentSubName, { width: "100%" }]}>{item.Company}</Text>
+
+                                                        {
+                                                            matchCount > 0 && (
+                                                                <Text style={{
+                                                                    backgroundColor: loggedData?.event.PrimaryColor,
+                                                                    fontSize: Variables.SmallTextSize,
+                                                                    fontWeight: 600,
+                                                                    color: Variables.White,
+                                                                    paddingHorizontal: 10,
+                                                                    paddingVertical: 2,
+                                                                    borderRadius: 5,
+                                                                    marginTop: 5,
+                                                                    alignSelf: "flex-start"
+                                                                }}>Match Score: {matchCount}</Text>
+                                                            )
+                                                        }
+                                                    </View>
+
+                                                    <View style={{
+                                                        borderColor: loggedData?.event.PrimaryColor,
+                                                        borderRadius: 50,
+                                                        borderWidth: 1,
+                                                        padding: 2
+                                                    }}>
+                                                        <Ionicons
+                                                            style={{
+                                                                height: 25,
+                                                                width: 25,
+                                                            }}
+                                                            name={"arrow-forward-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                                    </View>
+                                                </View>
+
+                                                <Text style={{
+                                                    fontSize: Variables.SmallTextSize,
+                                                    color: Variables.White,
+                                                    backgroundColor: loggedData?.event.PrimaryColor,
+                                                    borderTopLeftRadius: 2,
+                                                    borderBottomLeftRadius: 15,
+                                                    borderTopRightRadius: 10,
+                                                    borderBottomRightRadius: 2,
+                                                    paddingHorizontal: 20,
+                                                    paddingVertical: 3,
+                                                    position: "absolute",
+                                                    top: 0,
+                                                    right: 0
+
+                                                }}>{item.AccessPackage}</Text>
+                                            </TouchableOpacity>
+                                        )
+                                    })
+                                }
+                            </View>
+
+                            <View style={style.PaginationWrap}>
+                                {
+                                    registrants?.pagination && (
+                                        registrants.pagination.current_page <= 1 ? (
+                                            <View style={style.disableArrowrap}>
+                                                <Ionicons
+                                                    style={{
+                                                        height: 25,
+                                                        width: 25,
+                                                    }}
+                                                    name={"chevron-back-outline"} size={25} color={Variables.White} />
+                                            </View>
+                                        ) : (
+                                            <TouchableOpacity onPress={(e) => {
+                                                setLoading(true);
+                                                setPageNo(pageNo - 1);
+                                            }}>
+                                                <View style={[style.enableArrowrap, { backgroundColor: loggedData?.event?.PrimaryColor }]}>
+                                                    <Ionicons
+                                                        style={{
+                                                            height: 25,
+                                                            width: 25,
+                                                        }}
+                                                        name={"chevron-back-outline"} size={25} color={Variables.White} />
+                                                </View>
+                                            </TouchableOpacity>
+                                        )
+                                    )
+                                }
+
+                                <Text style={style.paginationPageNo}>
+                                    {registrants?.pagination.current_page}
+                                </Text>
+
+                                {
+                                    registrants?.pagination && (
+                                        registrants.pagination.current_page >= registrants.pagination.total_pages ? (
+                                            <View style={style.disableArrowrap}>
+                                                <Ionicons
+                                                    style={{
+                                                        height: 25,
+                                                        width: 25,
+                                                    }}
+                                                    name={"chevron-forward-outline"} size={25} color={Variables.White} />
+                                            </View>
+                                        ) : (
+                                            <TouchableOpacity onPress={(e) => {
+                                                setLoading(true);
+                                                setPageNo(pageNo + 1);
+                                            }}>
+                                                <View style={[style.enableArrowrap, { backgroundColor: loggedData?.event?.PrimaryColor }]}>
+
+                                                    <Ionicons
+                                                        style={{
+                                                            height: 25,
+                                                            width: 25,
+                                                        }}
+                                                        name={"chevron-forward-outline"} size={25} color={Variables.White} />
+                                                </View>
+                                            </TouchableOpacity>
+                                        )
+                                    )
+                                }
+
+                            </View>
+
+                            <Modal
+                                transparent={true} // Makes background transparent
+                                visible={filterModalVisible}
+                                onRequestClose={() => setFilterModalVisible(false)} // Close on back button (Android)
+                                animationType='slide'
+                                presentationStyle='pageSheet'
                             >
-                                <Text style={{ textAlign: "right", color: ActiveEvent?.PrimaryColor }}>Apply filter</Text>
-                            </TouchableOpacity>
+                                <View style={modalstyle.modalBackground}>
+                                    <View style={modalstyle.modalContainer}>
+                                        <View style={modalstyle.modelCloseWrap}>
+                                            <Text style={modalstyle.modelFilterHeading}>Filter</Text>
+
+                                            <TouchableOpacity style={modalstyle.modelClose} onPress={(e) => {
+                                                setFilterModalVisible(false)
+                                            }}>
+                                                <Ionicons
+                                                    style={{
+                                                        height: 25,
+                                                        width: 25,
+                                                    }}
+                                                    name={"close-sharp"} size={25} color={Variables.Black} />
+                                            </TouchableOpacity>
+                                        </View>
+                                        <ScrollView style={{ flex: 1 }}>
+                                            {
+                                                interestedSectors?.map((c: string, index: number) => {
+                                                    return (
+                                                        <TouchableOpacity
+                                                            key={index}
+                                                            onPress={(e) => {
+                                                                setSelectedSectors(prev => {
+                                                                    if (prev.includes(c)) {
+                                                                        // remove category
+                                                                        return prev.filter(item => item !== c);
+                                                                    } else {
+                                                                        // add category
+                                                                        return [...prev, c];
+                                                                    }
+                                                                });
+                                                            }}
+                                                        >
+                                                            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: Variables.TextFieldColor }} key={index}>
+
+                                                                {
+                                                                    selectedSectors?.includes(c) ? (
+                                                                        <Ionicons
+                                                                            style={{
+                                                                                height: 20,
+                                                                                width: 20,
+                                                                            }}
+                                                                            name={"checkbox-outline"} size={20} color={loggedData?.event.PrimaryColor} />
+                                                                    ) : (
+                                                                        <Ionicons
+                                                                            style={{
+                                                                                height: 20,
+                                                                                width: 20,
+                                                                            }}
+                                                                            name={"square-outline"} size={20} color={Variables.PlaceHolderColor} />
+                                                                    )
+                                                                }
+
+                                                                <Text style={{ color: Variables.PlaceHolderColor, fontSize: Variables.SecondaryTextSize, flex: 1 }}>{c}</Text>
+                                                            </View>
+                                                        </TouchableOpacity>
+                                                    )
+                                                })
+                                            }
+
+                                        </ScrollView>
+
+                                        <TouchableOpacity style={modalstyle.ApplyButtonWrap}
+                                            onPress={(e) => {
+                                                setLoading(true);
+                                                setFilterModalVisible(false);
+                                                if (pageNo == 1) {
+                                                    filterList();
+                                                }
+                                                else {
+                                                    setPageNo(1);
+                                                }
+                                            }}
+                                        >
+                                            <Text style={[modalstyle.ApplyButton, { color: loggedData?.event.PrimaryColor, borderColor: loggedData?.event.PrimaryColor }]}>Apply Filter</Text>
+                                        </TouchableOpacity>
+
+                                    </View>
+                                </View>
+                            </Modal>
                         </View>
                     </View>
-                </View>
-            </Modal>
-
-            {
-                !isLoaded && (
-                    <LoaderComponent />
-                )
-            }
-        </View>
+                </ScrollView>
+                <FooterComponent activeTab={"Home"} />
+            </View>
+        )
     )
 }

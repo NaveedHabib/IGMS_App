@@ -1,7 +1,7 @@
 export default class Globals {
 
-  static COOKIE_ID = `cookie-x58b92`;
-  static FCM_ID = `fcm-x58b92`;
+  static COOKIE_ID = `cookie-x16b92`;
+  static FCM_ID = `fcm-x16b92`;
 
   static App_Name = `igms`;
   static Android_App_Version = `1.0`;

@@ -1,101 +1,113 @@
-import { Button, Text, View, TouchableOpacity, Image, TextInput, SafeAreaView, KeyboardAvoidingView, Platform, TouchableWithoutFeedback, Keyboard } from "react-native";
-import styles from "../../assets/styles/otp";
-import React, { useEffect, useState } from "react";
+import { Button, Text, View, TouchableOpacity, Image, TextInput, KeyboardAvoidingView, Platform, TouchableWithoutFeedback, Keyboard, StatusBar, ImageBackground, ActivityIndicator } from "react-native";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
+import styles from "../../assets/styles/login";
 import Globals from "../../../modules/Globals";
-import { useNavigation, useRoute } from "@react-navigation/native";
+import { useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
 import { RootStackParamList } from "../AppNavigator";
 import { StackNavigationProp } from "@react-navigation/stack";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Helpers from "../../../modules/Helpers";
-import LoaderComponent from "../../components/LoaderComponent";
 import messaging from '@react-native-firebase/messaging';
 import HeaderComponent from "../../components/HeaderComponent";
 import ActiveEventModel from "../../../sysmodels/activeEventModel";
-
+import SplashContentComponent from "../../components/SplashContentComponent";
+import Variables from "../../../modules/Variables";
+import { RegistrantViewModel } from "../../../sysmodels/AttendeesModel";
+import { useDispatch } from "react-redux";
+import Notifications from "../../../modules/Notifications";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'OTPVerfication'>;
 
 export default function OTPVerfication() {
     const navigation = useNavigation<NavigationProp>();
 
-    const [isLoaded, setIsLoaded] = useState(false);
+    const dispatch = useDispatch();
+
+
+    const [loading, setLoading] = useState(false);
+
+    const [resendOTP, setResendOTP] = useState(false);
 
     const route = useRoute();
-    const { code, email, userid, uniqueId } = route.params as { code: string, email: string, userid: string, uniqueId: string };
+    const { code, email, userid, userdata, event } = route.params as { code: string, email: string, userid: string, userdata: RegistrantViewModel, event: ActiveEventModel };
 
-    const [ActiveEvent, setActiveEvent] = useState<ActiveEventModel>();
-
-    const [inputCode, setInputCode] = useState("");
+    const [otp, setOtp] = useState(["", "", "", "", ""]);
+    const inputs = useRef<TextInput[]>([]);
 
     const [errorMessage, setErrorMessage] = useState("");
     const [successMessage, setSuccessMessage] = useState("");
 
-    const previousRoute = { name: "Login", params: { uniqueId: uniqueId} };
-
-    useEffect(() => {
-        if (AsyncStorage) {
+    useFocusEffect(
+        useCallback(() => {
             const checkLoggedIn = async () => {
-                const loggedData = await Helpers.GetLoggedData(); // Await the async function
+                const loggedData = await Helpers.GetLoggedData();
+
                 if (loggedData) {
-                    navigation.replace("Dashboard"); // Navigate if data exists
+                    navigation.reset({
+                        index: 0,
+                        routes: [
+                            { name: "Dashboard" }
+                        ],
+                    });
                 }
             };
+
             checkLoggedIn();
-        }
-    }, [AsyncStorage]);
+        }, [])
+    );
 
-    useEffect(() => {
-        if (uniqueId) {
-            axios.get(`${Globals.API_URL}Generic/Events?name=${Globals.App_Name}`).then((r: any) => {
-                const response: Array<ActiveEventModel> = r.data;
-
-                var find = response.find(f => f.UniqueId == uniqueId);
-                if (find) {
-                    setActiveEvent(find);
-                    setIsLoaded(true);
-                }
-                else {
-                    navigation.replace("Events");
-                }
-
-            })
-        }
-        else {
-            navigation.replace("Events");
-        }
-
-    }, [uniqueId]);
+     const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
+    
+        useEffect(() => {
+            const showSubscription = Keyboard.addListener('keyboardDidShow', () => {
+                setIsKeyboardOpen(true);
+            });
+            const hideSubscription = Keyboard.addListener('keyboardDidHide', () => {
+                setIsKeyboardOpen(false);
+            });
+    
+            return () => {
+                showSubscription.remove();
+                hideSubscription.remove();
+            };
+        }, []);
 
     function ResendOTP() {
-        setIsLoaded(false);
-
         setErrorMessage("");
         setSuccessMessage("");
 
         axios.get(`${Globals.API_URL}Auth/ResendOTP?code=${code}&id=${userid}`).then((r: any) => {
             const response: any = r.data;
             if (response.status.code == 200) {
+                setOtp(["", "", "", "", ""]);
+                inputs.current[0].focus();
                 setSuccessMessage(response.status.message);
-                setIsLoaded(true);
+                setResendOTP(false);
             }
             else {
                 setErrorMessage(response.status.message);
-                setIsLoaded(true);
+                setResendOTP(true);
             }
         })
             .catch((err) => {
                 setErrorMessage('API Server Error.');
-                setIsLoaded(true);
+                setResendOTP(true);
             });
     }
 
     async function submitCode() {
-        setIsLoaded(false);
         setErrorMessage("");
         setSuccessMessage("");
+        setLoading(true);
+
+        const inputCode = otp.join("");
         if (inputCode) {
             if (inputCode == code) {
+
+                await Notifications.unseenNotificationCount(userid, dispatch);
+
                 // FCM Get User Token and store in Db Starts
                 var token = await getToken();
 
@@ -112,8 +124,8 @@ export default function OTPVerfication() {
                 const loggedInAccount = {
                     id: userid,
                     email: email,
-                    eventId: ActiveEvent?.EventId,
-                    uniqueId: uniqueId,
+                    event: event,
+                    userdata: userdata
                 };
 
                 // Remove the previous stored data
@@ -122,21 +134,29 @@ export default function OTPVerfication() {
                 // Store the new data
                 AsyncStorage.setItem(Globals.COOKIE_ID, JSON.stringify(loggedInAccount))
                     .then(() => {
-                        navigation.replace("Dashboard");
+                        setLoading(false);
+                        // navigation.replace("Dashboard");
+                        navigation.reset({
+                            index: 0,
+                            routes: [
+                                { name: "Dashboard" }
+                            ],
+                        });
                     })
                     .catch((error) => {
-                        setIsLoaded(true);
+                        setLoading(false);
                         setErrorMessage("Error saving logged-in data.");
                     });
             }
             else {
-                setIsLoaded(true);
+                setLoading(false);
                 setErrorMessage("OTP code is not correct.");
+                setResendOTP(true);
             }
 
         }
         else {
-            setIsLoaded(true);
+            setLoading(false);
             setErrorMessage("Please enter OTP code.");
         }
     }
@@ -152,54 +172,110 @@ export default function OTPVerfication() {
         }
     }
 
+    const handleChange = (text: string, index: number) => {
+        if (/^\d$/.test(text) || text === "") {
+            const newOtp = [...otp];
+            newOtp[index] = text;
+            setOtp(newOtp);
+
+            // Move to next input
+            if (text && index < otp.length - 1) {
+                inputs.current[index + 1].focus();
+            }
+
+            // Move to previous input if empty
+            if (!text && index > 0) {
+                inputs.current[index - 1].focus();
+            }
+        }
+    };
+
     return (
         <>
-            <View style={styles.PageWrap}>
-
-            <HeaderComponent heading={"Email Confirmation"} previousRoute={previousRoute} primaryColor={ActiveEvent?.PrimaryColor} />
-
-                <View style={[styles.container,{marginTop: 50, flex: 1}]}>
-
-                    <Text style={styles.description}>Please, enter the OTP code that was sent to <Text style={styles.emailLink}>{email}</Text></Text>
-
-                    <TextInput
-                        value={inputCode}
-                        onChangeText={setInputCode}
-                        style={styles.inputField}
-                        placeholder="Code"
-                        placeholderTextColor="#888"
-                    />
-                    {
-                        errorMessage && (
-                            <Text id="email-error" style={styles.FormError}>{errorMessage}</Text>
-                        )
-                    }
-
-                    <Text style={styles.forgetCode}>Do not receive OTP code?</Text>
-
-                    <TouchableOpacity onPress={(e) => {
-                        ResendOTP();
-                    }}>
-                        <Text style={[styles.resendButton,{backgroundColor: ActiveEvent?.PrimaryColorOpacity, color: ActiveEvent?.PrimaryColor}]}>Resend OTP</Text>
-                    </TouchableOpacity>
-
-                    {
-                        successMessage && (
-                            <Text id="resend-success" style={styles.FormSuccess}>{successMessage}</Text>
-                        )
-                    }
-
-                </View>
-
-                <TouchableOpacity style={styles.resendButtonSubmit} onPress={(e) => {
-                    submitCode()
-                }}>
-                    <Text style={[styles.resendButtonSubmitText, {backgroundColor: ActiveEvent?.PrimaryColor}]}>Continue</Text>
-                </TouchableOpacity>
+            <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+            <View style={{ flex: 1 }}>
+                {/* <HeaderComponent heading={""} /> */}
 
                 {
-                    !isLoaded && (
-                        <LoaderComponent />
+                    event.Background && (
+                        <ImageBackground
+                            source={{ uri: event.Background }}
+                            style={{ flex: 1 }}
+                            resizeMode="cover"
+                        >
+
+                            {/* <SplashContentComponent event={event} /> */}
+
+                         
+
+                              <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : isKeyboardOpen? "padding": undefined} style={{ flex: 1 }}>
+                                <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+
+                                    <View style={[{ flex: 1 }]}>
+
+                                        <SplashContentComponent event={event} />
+
+                                        <SafeAreaView edges={['bottom']} style={styles.loginFormWrapper}>
+                                           <Text style={[styles.loginFormLabel, { marginBottom: 5 }]}>Enter the code sent to your email</Text>
+                                            <Text style={{ color: Variables.Gray, textAlign: "center", fontSize: Variables.SecondaryTextSize, marginBottom: 20 }}>{email}</Text>
+                                            <View style={{ marginBottom: 20 }}>
+                                                {/* OTP Boxes */}
+                                                <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 20 }}>
+                                                    {otp.map((digit, index) => (
+                                                        <TextInput
+                                                            key={index}
+                                                            ref={(ref) => (inputs.current[index] = ref!)}
+                                                            value={digit}
+                                                            onChangeText={(text) => handleChange(text, index)}
+                                                            style={{
+                                                                width: 50,
+                                                                height: 55,
+                                                                borderWidth: 1,
+                                                                color: Variables.BlackOpacity,
+                                                                borderColor: Variables.TextFieldColor,
+                                                                textAlign: "center",
+                                                                fontSize: Variables.BigTextSize,
+                                                                borderRadius: 8,
+                                                            }}
+                                                            keyboardType="number-pad"
+                                                            maxLength={1}
+                                                            placeholderTextColor={Variables.PlaceHolderColor}
+                                                        />
+                                                    ))}
+                                                </View>
+                                                {
+                                                    errorMessage && (
+                                                        <Text style={styles.loginFormError}>{errorMessage}</Text>
+                                                    )
+                                                }
+                                                {
+                                                    successMessage && (
+                                                        <Text style={styles.loginFormSuccess}>{successMessage}</Text>
+                                                    )
+                                                }
+
+                                                {
+                                                    resendOTP && (
+                                                        <TouchableOpacity style={{ marginHorizontal: 10, backgroundColor: Variables.TextFieldColor, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 25, width: 130 }} onPress={(e) => {
+                                                            ResendOTP();
+                                                        }}>
+                                                            <Text style={{ textAlign: "center" }}>Resend OTP?</Text>
+                                                        </TouchableOpacity>
+                                                    )
+                                                }
+
+                                            </View>
+                                            <TouchableOpacity onPress={() => { submitCode() }}
+                                                disabled={loading}
+                                                style={[styles.loginFormSubmit, { backgroundColor: event?.PrimaryColor, opacity: loading ? 0.7 : 1 }]}
+                                            >
+                                                {loading ? <ActivityIndicator color={Variables.White} /> : <Text style={{ color: Variables.White, textAlign: "center" }}>Continue</Text>}
+                                            </TouchableOpacity>
+                                        </SafeAreaView>
+                                    </View>
+                                </TouchableWithoutFeedback>
+                            </KeyboardAvoidingView>
+                        </ImageBackground>
                     )
                 }
             </View>

@@ -1,6 +1,6 @@
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { StackNavigationProp } from "@react-navigation/stack";
-import { Button, Image, Linking, Modal, ScrollView, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, useWindowDimensions, View } from "react-native"
+import { Button, Image, ImageBackground, Linking, Modal, ScrollView, StatusBar, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, useWindowDimensions, View } from "react-native"
 import { RootStackParamList } from "../AppNavigator";
 import FooterComponent from "../../components/FooterComponent";
 import style from "../../assets/styles/partners";
@@ -10,11 +10,16 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import HeaderComponent from "../../components/HeaderComponent";
 import axios from "axios";
 import Globals from "../../../modules/Globals";
-import LoaderComponent from "../../components/LoaderComponent";
 import { ExhibitorModel } from "../../../sysmodels/ExhibitorModel";
-import { RoundImage } from "../../components/ImageComponent";
+import { BoxImage, RoundImage } from "../../components/ImageComponent";
 import ActiveEventModel from "../../../sysmodels/activeEventModel";
 import RenderHTML from "react-native-render-html";
+import genericStyle from "../../assets/styles/generic";
+import loginModel from "../../../sysmodels/loginModel";
+import ExhibitorDetailSkeleton from "./detailskeleton";
+import Variables from "../../../modules/Variables";
+import Ionicons from "react-native-vector-icons/Ionicons";
+import { RegistrantViewModel } from "../../../sysmodels/AttendeesModel";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'ExhibitorsDetail'>;
 
@@ -22,29 +27,28 @@ export default function ExhibitorsDetail() {
 
     const navigation = useNavigation<NavigationProp>();
 
-    const [isLoaded, setIsLoaded] = useState(false);
-
-    const [uniqueId, setUniqueId] = useState("");
-
-    const [ActiveEvent, setActiveEvent] = useState<ActiveEventModel>();
-
     const route = useRoute();
+
     const { id } = route.params as { id: string };
 
-    const [partner, setPartne] = useState<ExhibitorModel>();
+    const [loggedData, setLoggedinData] = useState<loginModel>();
 
-    const [userId, setUserId] = useState("");
+    const [exhibitor, setExhibitor] = useState<ExhibitorModel>();
+    const [contactPersons, setContactPersons] = useState<Array<RegistrantViewModel>>();
+    const [loading, setLoading] = useState(true);
 
-    const previousRoute = { name: "Exhibitors", params: {} };
+    const [isTop, setIsTop] = useState(true);
 
-    const { width } = useWindowDimensions();
+    const handleScroll = (event: { nativeEvent: { contentOffset: { y: any; }; }; }) => {
+        const offsetY = event.nativeEvent.contentOffset.y;
+        setIsTop(offsetY <= 30);
+    };
 
     useEffect(() => {
         const checkLoggedIn = async () => {
-            const loggedData = await Helpers.GetLoggedData();
+            const loggedData: loginModel = await Helpers.GetLoggedData();
             if (loggedData) {
-                setUniqueId(loggedData.uniqueId);
-                setUserId(loggedData.id);
+                setLoggedinData(loggedData);
             } else {
                 if (!navigation.isFocused()) return; // prevent loop
                 navigation.replace("Events"); // use replace instead of navigate
@@ -54,88 +58,213 @@ export default function ExhibitorsDetail() {
     }, []);
 
     useEffect(() => {
-        if (!uniqueId) return; // only run if eventId is set
-        axios.get(`${Globals.API_URL}Generic/Events?name=${Globals.App_Name}`)
-            .then((r: any) => {
-                const response: Array<ActiveEventModel> = r.data;
-                const find = response.find(f => f.UniqueId == uniqueId);
+        if (loggedData) {
+            GetExhibitor();
+        }
+    }, [loggedData]);
 
-                if (find) {
-                    setActiveEvent(find);
-                } else {
-                    if (navigation.isFocused()) {
-                        navigation.replace("Events");
-                    }
-                }
-            });
-    }, [uniqueId]);
-
-    useEffect(() => {
+    function GetExhibitor() {
         axios.get(`${Globals.Exhibitors_API_URL}website/getexhibitor?id=${id}`).then((r: any) => {
             const response: ExhibitorModel = r.data;
-            setPartne(response);
-            setIsLoaded(true);
+            setExhibitor(response);
+            if (response.ExhibitorReferenceCode) {
+                GetContactPersons(response.ExhibitorReferenceCode)
+            }
+            else {
+                setLoading(false);
+            }
         })
-    }, []);
+    }
+
+    function GetContactPersons(ref_code: string) {
+        axios.get(`${Globals.API_URL}Registration/GetExhibitorsContacts?ref_code=${ref_code}&eventid=${loggedData?.event.EventId}`).then((r: any) => {
+            const response: Array<RegistrantViewModel> = r.data;
+            setContactPersons(response);
+            setLoading(false);
+        })
+    }
 
     return (
-        <View style={style.PageWrap}>
-            <HeaderComponent heading="Exhibitors" previousRoute={previousRoute} primaryColor={ActiveEvent?.PrimaryColor} />
+        loading ? (
+            <ExhibitorDetailSkeleton />
+        ) : (
+            <View style={genericStyle.screenWrapper}>
 
-            <View style={{ marginTop: 50, flex: 1 }}>
-                <ScrollView>
+                <StatusBar barStyle="dark-content" backgroundColor={isTop ? "transparent" : Variables.White} translucent />
 
-                    <View style={[style.PartnerDetailContentWrap]}>
-                        {
-                            RoundImage(partner?.company_logo, `${partner?.company_name}`)
-                        }
+                <ScrollView onScroll={handleScroll} contentContainerStyle={{ flexGrow: 1 }}>
+                    <View style={[genericStyle.screenHeader, { paddingTop: 0 }]}>
 
-                        <Text style={style.PartnerDetailHeading}>{partner?.company_name}</Text>
+                        <ImageBackground
+                            source={{ uri: loggedData?.event.DetailPageBackground }}
+                            style={{
+                                width: "100%",
+                                justifyContent: "center",
+                            }}
+                            resizeMode="cover"
+                        >
 
-                        {
-                            partner?.stand_no && (
-                                <View>
-                                    <Text style={[style.PartnerDetailLabel, { color: ActiveEvent?.PrimaryColor }]}>Location</Text>
-                                    <Text style={style.PartnerDetailValue}>{partner?.stand_no}</Text>
-                                </View>
-                            )
-                        }
-
-                        {
-                            partner?.company_website && (
-                                <View>
-                                    <Text style={[style.PartnerDetailLabel, { color: ActiveEvent?.PrimaryColor }]}>Website</Text>
-                                    <TouchableOpacity onPress={() => Linking.openURL(partner?.company_website)}>
-                                        <Text style={style.PartnerDetailValue}>{partner?.company_website}</Text>
+                            <View style={{
+                                flexDirection: "row",
+                                gap: 10,
+                                alignItems: "center",
+                                position: "relative",
+                                top: 55,
+                                left: 15
+                            }}>
+                                <View style={{
+                                    backgroundColor: Variables.White,
+                                    borderRadius: 50,
+                                    padding: 5,
+                                    borderColor: "#00000010",
+                                    borderWidth: 2,
+                                    display: "flex",
+                                    alignItems: "center"
+                                }}>
+                                    <TouchableOpacity onPress={(e) => {
+                                        navigation.goBack();
+                                    }}>
+                                        <Ionicons
+                                            style={{
+                                                height: 25,
+                                                width: 25,
+                                            }}
+                                            name={"arrow-back-outline"} size={25} color={loggedData?.event.PrimaryColor} />
                                     </TouchableOpacity>
                                 </View>
-                            )
-                        }
 
-                        {
-                            partner?.company_brief && (
-                                <View>
-                                    <Text style={[style.PartnerDetailLabel, { color: ActiveEvent?.PrimaryColor }]}>Details</Text>
-                                    <RenderHTML
-                                        contentWidth={width}
-                                        source={{ html: partner?.company_brief || "" }}
-                                    />
+                            </View>
+
+
+                            <View style={{ paddingHorizontal: 15, marginTop: 60, marginBottom: 30 }}>
+                                {
+                                    BoxImage(exhibitor?.company_logo, `${exhibitor?.company_name}`, 150, 120)
+                                }
+                                <Text style={[style.PartnerDetailHeading, { color: loggedData?.event.DetailPageHeadingColor, marginTop: 10, }]}>{exhibitor?.company_name}</Text>
+                            </View>
+                        </ImageBackground>
+
+                        <View style={style.PageWrap}>
+                            <View style={{ paddingHorizontal: 15 }}>
+                                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, marginBottom: 15, }}>
+                                    {
+                                        exhibitor?.company_website && (
+                                            <View style={{
+                                                flex: 1, backgroundColor: Variables.TextFieldColor, borderRadius: 10, padding: 15,
+                                                flexDirection: "row", gap: 5, justifyContent: "center", alignItems: "center"
+                                            }}>
+                                                <Ionicons
+                                                    style={{
+                                                        height: 25,
+                                                        width: 25,
+                                                    }}
+                                                    name={"globe-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                                <TouchableOpacity onPress={(e) => {
+                                                    {
+                                                        exhibitor?.company_website && (
+                                                            Linking.openURL(exhibitor?.company_website)
+                                                        )
+                                                    }
+                                                }}>
+                                                    <Text
+                                                        numberOfLines={1}
+                                                        ellipsizeMode="tail"
+                                                        style={{ width: exhibitor.stand_no ? 125 : "100%" }}>{exhibitor?.company_website}</Text>
+                                                </TouchableOpacity>
+                                            </View>
+                                        )
+                                    }
+
+
+                                    {
+                                        exhibitor?.stand_no && (
+                                            <View style={{
+                                                flex: 1, backgroundColor: Variables.TextFieldColor, borderRadius: 10, padding: 15,
+                                                flexDirection: "row", gap: 5, justifyContent: "center", alignItems: "center"
+                                            }}>
+                                                <Ionicons
+                                                    style={{
+                                                        height: 25,
+                                                        width: 25,
+                                                    }}
+                                                    name={"cube-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+
+                                                <Text
+                                                    numberOfLines={1}
+                                                    ellipsizeMode="tail"
+                                                    style={{ width: exhibitor.company_website ? 125 : "100%" }}>{exhibitor?.stand_no}</Text>
+                                            </View>
+                                        )
+                                    }
+
                                 </View>
-                            )
-                        }
 
+                                {
+                                    exhibitor?.company_brief && (
+                                        <View style={{ marginBottom: 20 }}>
+                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Details</Text>
+                                            <Text style={style.PartnerDetailValue}>{exhibitor?.company_brief}</Text>
+                                        </View>
+                                    )
+                                }
+
+                                {
+                                    contactPersons && contactPersons?.length > 0 && (
+                                        <View style={{ marginBottom: 20 }}>
+                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Contact Persons</Text>
+
+
+                                            {
+                                                contactPersons?.map((p: any, index: number) => {
+                                                    var item: RegistrantViewModel = p;
+                                                    return (
+                                                        <TouchableOpacity key={`speaker-${index}`} onPress={(e) => navigation.navigate("AttendeesDetail", { id: item.RegisterFormID.toString() })}>
+                                                            <View style={[style.partnerWrap, { backgroundColor: loggedData?.event.PrimaryColorOpacity }]}>
+                                                                {
+                                                                    RoundImage(item.ProfilePicture, `${item.FirstName} ${item.LastName}`, 75)
+                                                                }
+                                                                <View style={style.partnerContent}>
+                                                                    <Text style={style.partnerContentName}>{item.FirstName} {item.LastName}</Text>
+                                                                    <Text
+                                                                        numberOfLines={1}
+                                                                        ellipsizeMode="tail"
+                                                                        style={[style.partnerContentSubName, { width: "100%" }]}>{item.JobTitle}</Text>
+                                                                    <Text
+                                                                        numberOfLines={1}
+                                                                        ellipsizeMode="tail"
+                                                                        style={[style.partnerContentSubName, { width: "100%" }]}>{item.Company}</Text>
+                                                                </View>
+
+                                                                <View style={{
+                                                                    borderColor: loggedData?.event.PrimaryColor,
+                                                                    borderRadius: 50,
+                                                                    borderWidth: 1,
+                                                                    padding: 2
+                                                                }}>
+                                                                    <Ionicons
+                                                                        style={{
+                                                                            height: 25,
+                                                                            width: 25,
+                                                                        }}
+                                                                        name={"arrow-forward-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                                                </View>
+                                                            </View>
+                                                        </TouchableOpacity>
+                                                    )
+                                                })
+                                            }
+                                        </View>
+                                    )
+
+                                }
+
+                            </View>
+
+                        </View>
                     </View>
-
                 </ScrollView>
+                <FooterComponent activeTab={"Home"} />
             </View>
-
-            <FooterComponent userId={userId} activeEvent={ActiveEvent} />
-
-            {
-                !isLoaded && (
-                    <LoaderComponent />
-                )
-            }
-        </View>
+        )
     )
 }

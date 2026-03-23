@@ -1,9 +1,9 @@
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { StackNavigationProp } from "@react-navigation/stack";
-import { Button, Image, Modal, Platform, ScrollView, Text, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native"
+import { Alert, Button, Image, ImageBackground, Linking, Modal, Platform, ScrollView, StatusBar, Text, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native"
 import { RootStackParamList } from "../AppNavigator";
 import FooterComponent from "../../components/FooterComponent";
-import style from "../../assets/styles/profile";
+import style from "../../assets/styles/partners";
 import modalstyle from "../../assets/styles/modal";
 import { useEffect, useState } from "react";
 import Helpers from "../../../modules/Helpers";
@@ -11,11 +11,14 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import HeaderComponent from "../../components/HeaderComponent";
 import axios from "axios";
 import Globals from "../../../modules/Globals";
-import Registrant from "../../../sysmodels/Registrant";
-import LoaderComponent from "../../components/LoaderComponent";
 import React from "react";
 import { RoundImage } from "../../components/ImageComponent";
-import ActiveEventModel from "../../../sysmodels/activeEventModel";
+import ActiveEventModel, { EventItemModel } from "../../../sysmodels/activeEventModel";
+import genericStyle from "../../assets/styles/generic";
+import loginModel from "../../../sysmodels/loginModel";
+import Variables from "../../../modules/Variables";
+import Ionicons from "react-native-vector-icons/Ionicons";
+import AttendeesListSkeleton from "../Attendees/listskeleton";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'Profile'>;
 
@@ -23,69 +26,38 @@ export default function Profile() {
 
     const navigation = useNavigation<NavigationProp>();
 
-    const [userId, setUserId] = useState("");
-
-    const [profile, setProfile] = useState<Registrant>();
+    const [loggedData, setLoggedinData] = useState<loginModel>();
 
     const [modalVisible, setModalVisible] = useState(false);
 
-    const [isLoaded, setIsLoaded] = useState(false);
+    const [socialMediaModalVisible, setSocialMediaModalVisible] = useState(false);
 
-    const [uniqueId, setUniqueId] = useState("");
+    const [isTop, setIsTop] = useState(true);
 
-    const [ActiveEvent, setActiveEvent] = useState<ActiveEventModel>();
-
-    const previousRoute = { name: "Dashboard", params: {} };
+    const handleScroll = (event: { nativeEvent: { contentOffset: { y: any; }; }; }) => {
+        const offsetY = event.nativeEvent.contentOffset.y;
+        setIsTop(offsetY <= 30);
+    };
 
     useEffect(() => {
         const checkLoggedIn = async () => {
-            const loggedData = await Helpers.GetLoggedData();
+            const loggedData: loginModel = await Helpers.GetLoggedData();
             if (loggedData) {
-                setUniqueId(loggedData.uniqueId);
-                setUserId(loggedData.id);
+                setLoggedinData(loggedData);
             } else {
                 if (!navigation.isFocused()) return; // prevent loop
                 navigation.replace("Events"); // use replace instead of navigate
             }
         };
         checkLoggedIn();
-    }, []);
-
-    useEffect(() => {
-        if (!uniqueId) return; // only run if eventId is set
-        axios.get(`${Globals.API_URL}Generic/Events?name=${Globals.App_Name}`)
-            .then((r: any) => {
-                const response: Array<ActiveEventModel> = r.data;
-                const find = response.find(f => f.UniqueId == uniqueId);
-
-                if (find) {
-                    setActiveEvent(find);
-                } else {
-                    if (navigation.isFocused()) {
-                        navigation.replace("Events");
-                    }
-                }
-            });
-    }, [uniqueId]);
-
-    useEffect(() => {
-        if (!userId) return; // only run if eventId is set
-        axios.get(`${Globals.API_URL}registration/profile?userid=${userId}`).then((r: any) => {
-            const response: any = r.data;
-            if (response.status.code == 200) {
-                var data: Registrant = response.data;
-                setProfile(data);
-                setIsLoaded(true);
-            }
-        })
-    }, [userId]);
+    }, [loggedData]);
 
     function SignOut() {
         // Remove the previous stored data
 
         axios.post(`${Globals.API_URL}Notification/UpdateUserToken`, {
             Token: "",
-            RegisterFormId: userId,
+            RegisterFormId: loggedData?.id,
             OS: Platform.OS
         }).catch(error => console.log("FCM Token Update Error:", error));
 
@@ -94,101 +66,496 @@ export default function Profile() {
         navigation.reset({
             index: 0,
             routes: [
-                { name: "Login", params: { uniqueId: uniqueId } }
+                { name: "Events" }
             ],
         });
 
     }
 
     return (
-        <View style={style.ProfileWrap}>
-            <HeaderComponent heading={"Profile"} previousRoute={previousRoute} primaryColor={ActiveEvent?.PrimaryColor} />
+        <View style={genericStyle.screenWrapper}>
 
-            <View style={{ marginTop: 50 }}>
-                <ScrollView>
+            <StatusBar barStyle="light-content" backgroundColor={isTop ? "transparent" : Variables.Black} translucent />
 
-                    <View style={style.ProfileContentWrap}>
+            <ScrollView
+                onScroll={handleScroll}
+                contentContainerStyle={{ flexGrow: 1 }}
+                keyboardShouldPersistTaps="handled"
+            >
+                <View style={[genericStyle.screenHeader, { paddingTop: 0 }]}>
 
-                        {
-                            RoundImage(profile?.ProfilePicture, `${profile?.FirstName} ${profile?.LastName}`)
-                        }
+                    <ImageBackground
+                        source={{ uri: loggedData?.event.Background }}
+                        style={{ flex: 1 }}
+                        resizeMode="cover"
+                    >
 
-                        <Text style={style.profileHeading}>{profile?.FirstName} {profile?.LastName}</Text>
-                        <Text style={style.profileSubHeading}>{profile?.JobTitle}</Text>
-
-
-                        <View style={style.profileTabRow}>
-
-                            <TouchableOpacity style={style.profileTabItem} onPress={(e) => { navigation.navigate("ProfileView") }}>
-                                <View style={[style.profileTabItemWrap]}>
-                                    <Image style={style.profileTabIcon} source={require("../../assets/imgs/icons/profile.png")} />
-                                </View>
-                                <Text style={style.profileTabText}>View profile</Text>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity style={style.profileTabItem} onPress={() => setModalVisible(true)}>
-                                <View style={style.profileQrTabItemWrap}>
-                                    <Image style={style.profileTabIcon} source={require("../../assets/imgs/icons/qr-code.png")} />
-                                </View>
-                                <Text style={style.profileTabText}>Badge QR Code</Text>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity style={style.profileTabItem} onPress={(e) => {
-                                SignOut();
+                        <View style={{
+                            flexDirection: "row",
+                            gap: 10,
+                            alignItems: "center",
+                            position: "relative",
+                            top: 55,
+                            left: 15
+                        }}>
+                            {/* <View style={{
+                                backgroundColor: Variables.White,
+                                borderRadius: 50,
+                                padding: 5,
+                                borderColor: "#00000010",
+                                borderWidth: 2,
+                                display: "flex",
+                                alignItems: "center"
                             }}>
-                                <View style={style.profileTabItemWrapRed}>
-                                    <Image style={style.profileTabIcon} source={require("../../assets/imgs/icons/sign-out-dark.png")} />
-                                </View>
-                                <Text style={style.profileTabText}>Sign out</Text>
-                            </TouchableOpacity>
+                                <TouchableOpacity onPress={(e) => {
+                                    navigation.goBack();
+                                }}>
+                                    <Ionicons
+                                        style={{
+                                            height: 25,
+                                            width: 25,
+                                        }}
+                                        name={"arrow-back-outline"} size={25} color={Variables.Black} />
+                                </TouchableOpacity>
+                            </View> */}
 
+                            <Text style={{ color: Variables.White, fontSize: Variables.PrimaryTextSize }}>My Account</Text>
                         </View>
 
-                    </View>
+                        <View style={{ paddingHorizontal: 15, marginTop: 75, marginBottom: 10 }}>
+                            {
+                                RoundImage(loggedData?.userdata.ProfilePicture, `${loggedData?.userdata.FirstName} ${loggedData?.userdata.LastName}`)
+                            }
+                        </View>
 
-                </ScrollView>
-            </View>
+                        <Text style={[style.PartnerDetailHeading, { color: Variables.White, marginBottom: 10 }]}>{loggedData?.userdata.FirstName} {loggedData?.userdata.LastName}</Text>
 
-            <View style={modalstyle.container}>
-                {/* Popup Modal */}
-                <Modal
-                    animationType="fade" // Options: "slide", "fade", "none"
-                    transparent={true} // Makes background transparent
-                    visible={modalVisible}
-                    onRequestClose={() => setModalVisible(false)} // Close on back button (Android)
-                >
-                    <TouchableWithoutFeedback onPress={() => setModalVisible(false)}>
-                        <View style={modalstyle.modalBackground}>
-                            <View style={[modalstyle.modalContainer, { height: "auto" }]}>
-                                <Text style={{ fontWeight: 600, fontSize: 18, textAlign: "center" }}>Present this QR to print your badge</Text>
+                        <View style={{ flexDirection: "row", alignItems: "stretch", gap: 5, marginBottom: 20 }}>
+                            <View style={{ flex: 1, flexDirection: "row", alignItems: "flex-end", justifyContent: "flex-end", gap: 5 }}>
+                                <Text
+                                    numberOfLines={1}
+                                    ellipsizeMode="tail"
+                                    style={{
+                                        color: Variables.White,
+                                        fontSize: Variables.SmallTextSize,
+                                        textAlign: "right",
+                                        width: 150
+                                    }}>{loggedData?.userdata.JobTitle}</Text>
+                            </View>
 
-                                {profile?.QrCode && (
-                                    <Image
-                                        source={{ uri: profile.QrCode }}
-                                        style={{ width: 300, height: 300 }}
-                                    />
-                                )}
+                            <View
+                                style={{
+                                    width: 1,
+                                    backgroundColor: Variables.White,
+                                    marginHorizontal: 8,
+                                }}
+                            />
 
-                                {/* Close Button */}
-                                <TouchableOpacity
-                                    style={modalstyle.closeButton}
-                                    onPress={() => setModalVisible(false)}
-                                >
-                                    <Text style={modalstyle.closeButtonText}>Close</Text>
-                                </TouchableOpacity>
+                            <View style={{ flex: 1, flexDirection: "row", alignItems: "flex-start", justifyContent: "flex-start", gap: 5 }}>
+
+                                <Text numberOfLines={1}
+                                    ellipsizeMode="tail"
+                                    style={{
+                                        color: Variables.White,
+                                        fontSize: Variables.SmallTextSize,
+                                        textAlign: "left",
+                                        width: 150
+                                    }}>{loggedData?.userdata.Company}</Text>
                             </View>
                         </View>
-                    </TouchableWithoutFeedback>
-                </Modal>
-            </View>
 
-            <FooterComponent userId={userId} activeEvent={ActiveEvent} />
+                        <View style={{ paddingHorizontal: 15 }}>
+                            <View style={{
+                                marginBottom: 10,
+                                borderTopWidth: 1,
+                                borderColor: Variables.White,
+                            }}></View>
+                        </View>
 
-            {
+                        <View style={{ flexDirection: "row", alignItems: "stretch", gap: 5, marginBottom: 5 }}>
+                            <View style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 5 }}>
+                                <Ionicons
+                                    style={{
+                                        height: 20,
+                                        width: 20,
+                                    }}
+                                    name={"mail-open-outline"} size={20} color={Variables.White} />
+
+                                <Text
+                                    numberOfLines={1}
+                                    ellipsizeMode="tail"
+                                    style={{
+                                        color: Variables.White,
+                                        fontSize: Variables.SmallTextSize,
+                                        width: 150
+                                    }}>{loggedData?.userdata.Email}</Text>
+                            </View>
+
+                            <View
+                                style={{
+                                    width: 1,
+                                    backgroundColor: Variables.White,
+                                    marginHorizontal: 8,
+                                }}
+                            />
+
+                            <View style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "flex-start", gap: 5 }}>
+                                <Ionicons
+                                    style={{
+                                        height: 20,
+                                        width: 20,
+                                    }}
+                                    name={"call-outline"} size={20} color={Variables.White} />
+
+                                <Text numberOfLines={1}
+                                    ellipsizeMode="tail"
+                                    style={{
+                                        color: Variables.White,
+                                        fontSize: Variables.SmallTextSize,
+                                        width: 150
+                                    }}>{loggedData?.userdata.MobileNumber}</Text>
+                            </View>
+                        </View>
+
+
+
+
+                        <View style={style.PageWrap}>
+
+                            <View style={{ backgroundColor: Variables.White, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingHorizontal: 15, paddingVertical: 25 }}>
+                                <TouchableOpacity
+                                    onPress={(e) => {
+                                        setModalVisible(true);
+                                    }}
+                                >
+                                    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                                        <Ionicons
+                                            style={{
+                                                height: 25,
+                                                width: 25,
+                                            }}
+                                            name={"qr-code-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+
+                                        <Text style={{
+                                            color: Variables.Black,
+                                            fontSize: Variables.SecondaryTextSize,
+                                            width: 150
+                                        }}>Badge QR Code</Text>
+                                    </View>
+                                </TouchableOpacity>
+
+                                <View style={{
+                                    borderBottomWidth: 1,
+                                    borderColor: Variables.TextFieldColor,
+                                    marginVertical: 15
+                                }} />
+
+                                <TouchableOpacity
+                                    onPress={(e) => {
+                                        navigation.navigate("Chat");
+                                    }}
+                                >
+                                    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                                        <Ionicons
+                                            style={{
+                                                height: 25,
+                                                width: 25,
+                                            }}
+                                            name={"chatbubbles-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+
+                                        <Text style={{
+                                            color: Variables.Black,
+                                            fontSize: Variables.SecondaryTextSize,
+                                            width: 150
+                                        }}>Connect with Us</Text>
+                                    </View>
+                                </TouchableOpacity>
+
+                                <View style={{
+                                    borderBottomWidth: 1,
+                                    borderColor: Variables.TextFieldColor,
+                                    marginVertical: 15
+                                }} />
+
+
+                                {
+                                    loggedData?.event.Items.map((m: any, index: number) => {
+                                        var item: EventItemModel = m;
+                                        if (item.footer == false) {
+                                            return (
+                                                <View key={`tabs-${index}`}>
+                                                    <TouchableOpacity
+                                                        onPress={(e) => {
+                                                            if (item.external) {
+                                                                Linking.openURL(item.Link)
+                                                            }
+                                                            else if (item.iframe) {
+                                                                navigation.navigate("IframeScreen", { id: item.Id });
+                                                            }
+                                                            else {
+                                                                navigation.navigate(item.Link);
+                                                            }
+                                                        }}
+                                                    >
+                                                        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                                                            {
+                                                                item.Icon.includes("http") ? (
+                                                                    <Image
+                                                                        source={{ uri: item.Icon }}
+                                                                        style={{ width: 25, height: 25 }}
+                                                                    />
+                                                                ) : (
+                                                                    <Ionicons
+                                                                        style={{
+                                                                            height: 25,
+                                                                            width: 25,
+                                                                        }}
+                                                                        name={`${item.Icon}`} size={25} color={loggedData?.event.PrimaryColor} />
+                                                                )
+                                                            }
+
+
+                                                            <Text style={{
+                                                                color: Variables.Black,
+                                                                fontSize: Variables.SecondaryTextSize,
+                                                                width: 150,
+                                                                flex: 1,
+                                                            }}>{item.Name}</Text>
+                                                        </View>
+                                                    </TouchableOpacity>
+
+                                                    <View style={{
+                                                        borderBottomWidth: 1,
+                                                        borderColor: Variables.TextFieldColor,
+                                                        marginVertical: 15
+                                                    }} />
+                                                </View>
+                                            )
+                                        }
+                                    })
+                                }
+
+                                <TouchableOpacity
+                                    onPress={(e) => {
+                                        setSocialMediaModalVisible(true)
+                                    }}
+                                >
+                                    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                                        <Ionicons
+                                            style={{
+                                                height: 25,
+                                                width: 25,
+                                            }}
+                                            name={"share-social-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+
+                                        <Text style={{
+                                            color: Variables.Black,
+                                            fontSize: Variables.SecondaryTextSize,
+                                            width: 150
+                                        }}>Follow Us</Text>
+                                    </View>
+                                </TouchableOpacity>
+
+                                <View style={{
+                                    borderBottomWidth: 1,
+                                    borderColor: Variables.TextFieldColor,
+                                    marginVertical: 15
+                                }} />
+
+                                <TouchableOpacity
+                                    onPress={(e) => {
+                                        Alert.alert(
+                                            "Sign Out",
+                                            "Are you sure you want to sign out of your account?",
+                                            [
+                                                { text: "Cancel", style: "cancel" },
+                                                {
+                                                    text: "Sign Out", onPress: () => {
+                                                        SignOut()
+                                                    }
+                                                },
+                                            ]
+                                        );
+                                    }}
+                                >
+                                    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                                        <Ionicons
+                                            style={{
+                                                height: 25,
+                                                width: 25,
+                                            }}
+                                            name={"log-out-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+
+                                        <Text style={{
+                                            color: Variables.Black,
+                                            fontSize: Variables.SecondaryTextSize,
+                                            width: 150
+                                        }}>Sign Out</Text>
+                                    </View>
+                                </TouchableOpacity>
+
+                            </View>
+                        </View>
+                    </ImageBackground>
+
+                    <Modal
+                        transparent={true} // Makes background transparent
+                        visible={modalVisible}
+                        onRequestClose={() => setModalVisible(false)} // Close on back button (Android)
+                        animationType='slide'
+                        presentationStyle='pageSheet'
+                    >
+                        <TouchableWithoutFeedback onPress={() => setModalVisible(false)}>
+                            <View style={modalstyle.modalBackground}>
+                                <View style={modalstyle.modalContainer}>
+                                    <View style={modalstyle.modelCloseWrap}>
+                                        <Text style={modalstyle.modelFilterHeading}>Badge QR Code</Text>
+
+                                        <TouchableOpacity style={modalstyle.modelClose} onPress={(e) => {
+                                            setModalVisible(false)
+                                        }}>
+                                            <Ionicons
+                                                style={{
+                                                    height: 25,
+                                                    width: 25,
+                                                }}
+                                                name={"close-sharp"} size={25} color={Variables.Black} />
+                                        </TouchableOpacity>
+                                    </View>
+
+                                    <Text style={{ textAlign: "center", fontWeight: 600, fontSize: Variables.PrimaryTextSize }}>Present This QR To Print Your Badge</Text>
+
+                                    {loggedData?.userdata.QrCode && (
+                                        <Image
+                                            source={{ uri: loggedData?.userdata.QrCode }}
+                                            style={{ width: 250, height: 250, margin: "auto" }}
+                                        />
+                                    )}
+                                </View>
+                            </View>
+                        </TouchableWithoutFeedback>
+                    </Modal>
+
+                    <Modal
+                        transparent={true} // Makes background transparent
+                        visible={socialMediaModalVisible}
+                        onRequestClose={() => setSocialMediaModalVisible(false)} // Close on back button (Android)
+                        animationType='slide'
+                        presentationStyle='pageSheet'
+                    >
+                        <TouchableWithoutFeedback onPress={() => setSocialMediaModalVisible(false)}>
+                            <View style={modalstyle.modalBackground}>
+                                <View style={modalstyle.modalContainer}>
+                                    <View style={modalstyle.modelCloseWrap}>
+                                        <Text style={modalstyle.modelFilterHeading}>Follow Us On</Text>
+
+                                        <TouchableOpacity style={modalstyle.modelClose} onPress={(e) => {
+                                            setSocialMediaModalVisible(false)
+                                        }}>
+                                            <Ionicons
+                                                style={{
+                                                    height: 25,
+                                                    width: 25,
+                                                }}
+                                                name={"close-sharp"} size={25} color={Variables.Black} />
+                                        </TouchableOpacity>
+                                    </View>
+
+
+                                    <View style={{ flexDirection: "row", gap: 15, marginVertical: 20 }}>
+
+                                        {loggedData?.event.Facebook && (
+                                            <TouchableOpacity onPress={(e) => {
+                                                Linking.openURL(loggedData.event.Facebook);
+                                            }}>
+                                                <Image
+                                                    source={{ uri: `${Globals.Server_API_URL}Assets/SocialMedia/Facebook.png` }}
+                                                    style={{ width: 35, height: 35 }}
+                                                />
+                                            </TouchableOpacity>
+                                        )}
+
+                                        {loggedData?.event.Whatsapp && (
+                                            <TouchableOpacity onPress={(e) => {
+                                                Linking.openURL(loggedData.event.Whatsapp);
+                                            }}>
+                                                <Image
+                                                    source={{ uri: `${Globals.Server_API_URL}Assets/SocialMedia/Whatsapp.png` }}
+                                                    style={{ width: 35, height: 35 }}
+                                                />
+                                            </TouchableOpacity>
+                                        )}
+
+                                        {loggedData?.event.Linkedin && (
+                                            <TouchableOpacity onPress={(e) => {
+                                                Linking.openURL(loggedData.event.Linkedin);
+                                            }}>
+                                                <Image
+                                                    source={{ uri: `${Globals.Server_API_URL}Assets/SocialMedia/Linkedin.png` }}
+                                                    style={{ width: 35, height: 35 }}
+                                                />
+                                            </TouchableOpacity>
+                                        )}
+
+                                        {loggedData?.event.Instagram && (
+                                            <TouchableOpacity onPress={(e) => {
+                                                Linking.openURL(loggedData.event.Instagram);
+                                            }}>
+                                                <Image
+                                                    source={{ uri: `${Globals.Server_API_URL}Assets/SocialMedia/Instagram.png` }}
+                                                    style={{ width: 35, height: 35 }}
+                                                />
+                                            </TouchableOpacity>
+                                        )}
+
+                                        {loggedData?.event.Twitter && (
+                                            <TouchableOpacity onPress={(e) => {
+                                                Linking.openURL(loggedData.event.Twitter);
+                                            }}>
+                                                <Image
+                                                    source={{ uri: `${Globals.Server_API_URL}Assets/SocialMedia/Twitter.png` }}
+                                                    style={{ width: 35, height: 35 }}
+                                                />
+                                            </TouchableOpacity>
+                                        )}
+
+                                        {loggedData?.event.YouTube && (
+                                            <TouchableOpacity onPress={(e) => {
+                                                Linking.openURL(loggedData.event.YouTube);
+                                            }}>
+                                                <Image
+                                                    source={{ uri: `${Globals.Server_API_URL}Assets/SocialMedia/YouTube.png` }}
+                                                    style={{ width: 35, height: 35 }}
+                                                />
+                                            </TouchableOpacity>
+                                        )}
+
+                                        {loggedData?.event.TikTok && (
+                                            <TouchableOpacity onPress={(e) => {
+                                                Linking.openURL(loggedData.event.TikTok);
+                                            }}>
+                                                <Image
+                                                    source={{ uri: `${Globals.Server_API_URL}Assets/SocialMedia/TikTok.png` }}
+                                                    style={{ width: 35, height: 35 }}
+                                                />
+                                            </TouchableOpacity>
+                                        )}
+
+                                    </View>
+                                </View>
+                            </View>
+                        </TouchableWithoutFeedback>
+                    </Modal>
+                </View>
+            </ScrollView>
+
+            <FooterComponent activeTab={"Account"} />
+
+            {/* {
                 !isLoaded && (
                     <LoaderComponent />
                 )
-            }
+            } */}
         </View>
     )
 }

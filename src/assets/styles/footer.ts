@@ -7,14 +7,16 @@ const style = StyleSheet.create({
     },
     notificationWrap: {
         position: "absolute",
-        top: 8,
+        top: 55,
         right: 20,
     },
     notificationIconWrap: {
         position: "relative",
-        backgroundColor: Variables.PrimaryColor,
+        backgroundColor: Variables.White,
         borderRadius: 50,
-        padding:5
+        padding: 5,
+        borderColor: "#00000010",
+        borderWidth: 2,
     },
     notificationCountWrap: {
         position: "absolute",
@@ -29,7 +31,7 @@ const style = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: "center",
-        zIndex:1,
+        zIndex: 1,
     },
     notificationCount: {
         color: "white",
@@ -44,10 +46,17 @@ const style = StyleSheet.create({
     footerContainer: {
         position: "absolute",
         bottom: 0,
-        backgroundColor: Variables.GrayOpacity,
         width: "100%",
         paddingTop: 15,
         paddingBottom: 10,
+        backgroundColor: Variables.White,
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: -3 },
+        shadowOpacity: 0.09,
+        shadowRadius: 4.5,
+        elevation: 8,
+        borderTopWidth: 2,
+        borderTopColor: "#00000010",
     },
 
     footerRow: {
@@ -64,12 +73,12 @@ const style = StyleSheet.create({
     footerIcon: {
         width: 28,
         height: 28,
-        objectFit: "contain",
+        objectFit: "contain"
     },
 
     footerText: {
-        marginTop: 3,
-        fontSize: 11
+        marginVertical: 8,
+        fontSize: Variables.SmallTextSize
     }
 
 })

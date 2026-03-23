@@ -1,0 +1,85 @@
+import { ScrollView, View, Animated, StyleSheet, DimensionValue } from "react-native";
+import React, { useEffect, useRef } from "react";
+
+function AgendaSkeleton() {
+    const opacity = useRef(new Animated.Value(0.3));
+
+    interface SkeletonBoxProps {
+        width: DimensionValue | number;
+        height: DimensionValue | number;
+        style?: object;
+    }
+    useEffect(() => {
+        const animation = Animated.loop(
+            Animated.sequence([
+                Animated.timing(opacity.current, {
+                    toValue: 1,
+                    duration: 800,
+                    useNativeDriver: true,
+                }),
+                Animated.timing(opacity.current, {
+                    toValue: 0.3,
+                    duration: 800,
+                    useNativeDriver: true,
+                }),
+            ])
+        );
+        animation.start();
+        return () => animation.stop();
+    }, []);
+
+    const SkeletonBox = ({ width, height, style = {} }: SkeletonBoxProps) => (
+        <Animated.View
+            style={[
+                {
+                    width,
+                    height,
+                    backgroundColor: '#E1E9EE',
+                    opacity: opacity.current,
+                    borderRadius: 5,
+                },
+                style,
+            ]}
+        />
+    );
+
+    return (
+        <View style={styles.container}>
+            <SkeletonBox width="100%" height={200} style={styles.marginBottom} />
+
+            <View style={{ paddingHorizontal: 15 }}>
+                <SkeletonBox width="100%" height={50} style={styles.marginBottom} />
+
+                {Array(8).fill(0).map((_, i) => (
+                    <SkeletonBox key={i} width="100%" height={100} style={styles.marginBottom} />
+                ))}
+
+            </View>
+
+        </View>
+    );
+}
+
+const styles = StyleSheet.create({
+    container: {
+        flex: 1,
+        backgroundColor: 'white',
+    },
+    content: {
+        padding: 15,
+    },
+    marginBottom: {
+        marginBottom: 20,
+    },
+    marginRight: {
+        marginRight: 10,
+    },
+    row: {
+        flexDirection: 'row',
+    },
+    round: {
+        borderRadius: "50%",
+    }
+});
+
+export default AgendaSkeleton;

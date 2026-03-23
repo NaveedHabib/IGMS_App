@@ -37,3 +37,12 @@ export default class PartnerModel {
     public data!: Category[];
     public Categories!: string[];
 }
+
+export class AllPartnersModel {
+    public category!: string;
+    public id!: string;
+    public name!: string;
+    public website!: string;
+    public content!: string;
+    public logo!: string;
+}

@@ -34,8 +34,8 @@ export class RegistrantViewModel {
     public Discount!: string;
     public OrderReferenceNo!: string;
     public ProfilePicture!: string;
-    public MyProfile!: string;
-    public MyInterest!: string;
+    public BusinessNature!: string;
+    public InterestedIn!: string;
     public Linkedin!: string;
     public ByAmount!: boolean;
     public Paid!: boolean;
@@ -58,7 +58,6 @@ export class RegistrantViewModel {
     public PushedToPortal!: boolean;
     public IsCompleted!: boolean;
     public WelcomeKit!: boolean;
-    public MatchingScore!: number;
     public WelcomeKitDate?: Date;
 }
 

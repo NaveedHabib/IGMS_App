@@ -1,9 +1,9 @@
 import { useNavigation } from "@react-navigation/native";
 import { StackNavigationProp } from "@react-navigation/stack";
-import { Button, Image, Modal, Platform, ScrollView, Text, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native"
+import { ActivityIndicator, Button, Image, ImageBackground, Keyboard, Modal, Platform, ScrollView, StatusBar, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native"
 import { RootStackParamList } from "../AppNavigator";
 import FooterComponent from "../../components/FooterComponent";
-import style from "../../assets/styles/agenda";
+import style from "../../assets/styles/partners";
 import React, { useEffect, useState } from "react";
 import Helpers from "../../../modules/Helpers";
 import HeaderComponent from "../../components/HeaderComponent";
@@ -12,9 +12,11 @@ import GenericModel, { GenericDataModel } from "../../../sysmodels/GenericModel"
 import axios from "axios";
 import Globals from "../../../modules/Globals";
 import { AgendaDaysModel, AgendaFiltersModel, AgendaModel, AgendaSessionTypesModel } from "../../../sysmodels/AgendaModel";
-import LoaderComponent from "../../components/LoaderComponent";
-import ActiveEventModel from "../../../sysmodels/activeEventModel";
-import CheckBox from "@react-native-community/checkbox";
+import loginModel from "../../../sysmodels/loginModel";
+import genericStyle from "../../assets/styles/generic";
+import Variables from "../../../modules/Variables";
+import Ionicons from "react-native-vector-icons/Ionicons";
+import AgendaSkeleton from "./skeleton";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'Agenda'>;
 
@@ -22,22 +24,22 @@ export default function Agenda() {
 
     const navigation = useNavigation<NavigationProp>();
 
+    const [loggedData, setLoggedinData] = useState<loginModel>();
+
+    const [loading, setLoading] = useState(true);
+    const [btnLoading, setBtnLoading] = useState(false);
+
+    const [keySearch, setKeySearch] = useState("");
 
     const [agendaFilters, setAgendaFiltersData] = useState<AgendaFiltersModel>();
     const [AgendaData, setAgendaData] = useState<Array<AgendaModel>>();
+    const [filterAgendaData, setFilterAgendaData] = useState<Array<AgendaModel>>();
 
-    const [selectedSessionTypes, setSelectedSessionTypes] = useState<number[]>([]);
-    const toggleCheckbox = (id: number) => {
-        if (selectedSessionTypes.includes(id)) {
-            // remove if already selected
-            setSelectedSessionTypes(selectedSessionTypes.filter((item) => item !== id));
-        } else {
-            // add new
-            setSelectedSessionTypes([...selectedSessionTypes, id]);
-        }
-    };
+    const [tracks, setTracks] = useState<Array<string>>();
+    const [filterTracks, setFilterTracks] = useState<string[]>([]);
 
-    const [filterBookmark, setBookmark] = useState(false);
+    const [sessionTypes, setSessionTypes] = useState<Array<string>>();
+    const [filterSessionTypes, setFilterSessionTypes] = useState<string[]>([]);
 
     const [bookmarkSessions, setBookmarkSessions] = useState(Array<string>);
 
@@ -46,23 +48,18 @@ export default function Agenda() {
     const [filterDayModalVisible, setFilterDayModalVisible] = useState(false);
     const [filterModalVisible, setFilterModalVisible] = useState(false);
 
-    const [isLoaded, setIsLoaded] = useState(false);
+    const [isTop, setIsTop] = useState(true);
 
-    // const [eventId, setEventId] = useState("");
-     const [uniqueId, setUniqueId] = useState("");
-
-    const [userId, setUserId] = useState("");
-
-    const [ActiveEvent, setActiveEvent] = useState<ActiveEventModel>();
-
-    const previousRoute = { name: "Dashboard", params: {} };
+    const handleScroll = (event: { nativeEvent: { contentOffset: { y: any; }; }; }) => {
+        const offsetY = event.nativeEvent.contentOffset.y;
+        setIsTop(offsetY <= 30);
+    };
 
     useEffect(() => {
         const checkLoggedIn = async () => {
-            const loggedData = await Helpers.GetLoggedData();
+            const loggedData: loginModel = await Helpers.GetLoggedData();
             if (loggedData) {
-                setUniqueId(loggedData.uniqueId);
-                setUserId(loggedData.id);
+                setLoggedinData(loggedData);
             } else {
                 if (!navigation.isFocused()) return; // prevent loop
                 navigation.replace("Events"); // use replace instead of navigate
@@ -72,42 +69,31 @@ export default function Agenda() {
     }, []);
 
     useEffect(() => {
-        if (!uniqueId) return; // only run if eventId is set
-        axios.get(`${Globals.API_URL}Generic/Events?name=${Globals.App_Name}`)
-            .then((r: any) => {
-                const response: Array<ActiveEventModel> = r.data;
-                const find = response.find(f => f.UniqueId == uniqueId);
-
-                if (find) {
-                    setActiveEvent(find);
-                } else {
-                    if (navigation.isFocused()) {
-                        navigation.replace("Events");
-                    }
-                }
-            });
-    }, [uniqueId]);
+        if (loggedData) {
+            GetAgendaFilters();
+            MyBookmarks();
+        }
+    }, [loggedData]);
 
     useEffect(() => {
-        if (ActiveEvent) {
-            axios.get(`${Globals.Speakers_API_URL}website/AgendaFilters?EventId=${ActiveEvent?.EventId}`).then((r: any) => {
+        if (filterDay) {
+            GetAgendaData();
+        }
+    }, [filterDay]);
+
+    function GetAgendaFilters() {
+        if (loggedData) {
+            axios.get(`${Globals.Speakers_API_URL}website/AgendaFilters?EventId=${loggedData.event?.EventId}`).then((r: any) => {
                 const response: AgendaFiltersModel = r.data;
                 setAgendaFiltersData(response);
                 setFilterDay(response.Days[0]?.ItemID.toString());
             })
         }
-    }, [ActiveEvent]);
-
-    useEffect(() => {
-        if (filterDay) {
-            MyBookmarks();
-            GetAgendaData();
-        }
-    }, [filterDay, filterBookmark]);
+    }
 
     function MyBookmarks() {
-        if (userId) {
-            axios.get(`${Globals.API_URL}website/MySessions?userId=${userId}`).then((r: any) => {
+        if (loggedData?.id) {
+            axios.get(`${Globals.API_URL}website/MySessions?userId=${loggedData?.id}`).then((r: any) => {
                 const response: Array<string> = r.data;
                 setBookmarkSessions(response);
             })
@@ -115,246 +101,427 @@ export default function Agenda() {
     }
 
     function SessionBookmark(sessionid: string) {
-        setIsLoaded(false);
-        axios.get(`${Globals.API_URL}website/SessionBookmark?userId=${userId}&sessionid=${sessionid}&sessionDay=${filterDay}`).then((r: any) => {
+        setLoading(true);
+        axios.get(`${Globals.API_URL}website/SessionBookmark?userId=${loggedData?.id}&sessionid=${sessionid}&sessionDay=${filterDay}`).then((r: any) => {
             const response: Array<boolean> = r.data;
 
             MyBookmarks();
-            setIsLoaded(true);
+            setLoading(false);
         })
     }
 
     function GetAgendaData() {
-        axios.get(`${Globals.Speakers_API_URL}website/agenda?EventId=${ActiveEvent?.EventId}&DayId=${filterDay}&KeySearch=&RoomId=&SessionTypeId=&AgendaTrackId=&SessionPartnerId=`).then((r: any) => {
+        axios.get(`${Globals.Speakers_API_URL}website/agenda?EventId=${loggedData?.event?.EventId}&DayId=${filterDay}&KeySearch=&RoomId=&SessionTypeId=&AgendaTrackId=&SessionPartnerId=`).then((r: any) => {
             var response: Array<AgendaModel> = r.data;
 
-            if (filterBookmark) {
-                response = response.filter((f => bookmarkSessions.includes(f.ItemID.toString())));
-            }
-
-            if (selectedSessionTypes.length > 0) {
-                const find = response.filter((f) =>
-                    selectedSessionTypes.includes(f.SessionTypeID)
-                );
-
-                setAgendaData(find);
-                setIsLoaded(true);
-            }
-            else {
-                setAgendaData(response);
-                setIsLoaded(true);
-            }
+            setFilterTracks([]);
+            setFilterSessionTypes([]);
+            setAgendaData(response);
+            setFilterAgendaData(response);
 
             setFilterModalVisible(false);
+
+            setLoading(false);
         })
     }
 
-    function FilterSessions() {
-        GetAgendaData();
+    useEffect(() => {
+        if (AgendaData && AgendaData.length > 0) {
+            const uniqueList = [
+                ...new Set(
+                    AgendaData
+                        .map(p => p.Track)
+                        .filter(Boolean) // remove null/empty
+                )
+            ];
+
+            uniqueList.sort((a, b) =>
+                a.toLowerCase().localeCompare(b.toLowerCase())
+            );
+
+            setTracks(uniqueList);
+        }
+
+        if (AgendaData && AgendaData.length > 0) {
+            const uniqueList = [
+                ...new Set(
+                    AgendaData
+                        .map(p => p.SessionType)
+                        .filter(Boolean) // remove null/empty
+                )
+            ];
+
+            uniqueList.sort((a, b) =>
+                a.toLowerCase().localeCompare(b.toLowerCase())
+            );
+
+            setSessionTypes(uniqueList);
+        }
+    }, [AgendaData]);
+
+    function filterAgenda() {
+        setLoading(true);
+        setFilterModalVisible(false);
+
+        let list = AgendaData || [];
+
+        // filter by search key
+        if (keySearch) {
+            const searchLower = keySearch.toLowerCase();
+            list = list.filter(f => f.SessionName.toLowerCase().includes(searchLower));
+        }
+
+        if (filterTracks.length > 0) {
+            list = list.filter(f => filterTracks.includes(f.Track));
+        }
+
+        if (filterSessionTypes.length > 0) {
+            list = list.filter(f => filterSessionTypes.includes(f.SessionType));
+        }
+
+        setLoading(false);
+
+        // set filtered partners
+        setFilterAgendaData(list);
+        setTimeout(() => {
+            setBtnLoading(false);
+        }, 500);
     }
 
     return (
-        <View style={style.PageWrap}>
-            <HeaderComponent heading={"Agenda"} previousRoute={previousRoute} primaryColor={ActiveEvent?.PrimaryColor} />
+        loading ? (
+            <AgendaSkeleton />
+        ) : (
+            <View style={genericStyle.screenWrapper}>
 
-            <View style={{ marginTop: 50, flex: 1 }}>
-                <ScrollView>
+                <StatusBar barStyle="light-content" backgroundColor={isTop ? "transparent" : Variables.Black} translucent />
 
-                    <View style={[style.FilterContentWrap]}>
+                <ScrollView
+                    onScroll={handleScroll}
+                    contentContainerStyle={{ flexGrow: 1 }}
+                    keyboardShouldPersistTaps="handled"
+                >
+                    <View style={[genericStyle.screenHeader, { paddingTop: 0 }]}>
 
-                        <TouchableOpacity style={{ width: "60%", paddingRight: 10, overflow: "hidden", height: 40 }} onPress={() => setFilterDayModalVisible(true)}>
-                            <Text style={[style.filterField, { flex: 1, textAlignVertical: "center" }]}>{agendaFilters?.Days.find((f => f.ItemID.toString() == filterDay))?.Name}</Text>
-                        </TouchableOpacity>
+                        <ImageBackground
+                            source={{ uri: loggedData?.event.PageBackground }}
+                            style={{
+                                width: "100%",
+                                justifyContent: "center",
+                            }}
+                            resizeMode="cover"
+                        >
 
-                        <TouchableOpacity style={{ width: "20%", paddingRight: 10 }} onPress={() => {
-                            if (filterBookmark) {
-                                setIsLoaded(false);
-                                setBookmark(false);
-                            }
-                            else {
-                                setIsLoaded(false);
-                                setBookmark(true);
-                            }
-                        }}>
-                            {
-                                filterBookmark ? (
-                                    <View style={style.filterBookmarkWrap}>
-                                        <Image style={style.filterBookmark} source={require("../../assets/imgs/icons/short-bookmark-active.png")} />
-                                    </View>
-                                ) : (
-                                    <View style={style.filterBookmarkWrap}>
-                                        <Image style={style.filterBookmark} source={require("../../assets/imgs/icons/short-bookmark.png")} />
-                                    </View>
-                                )
-                            }
-                        </TouchableOpacity>
-
-                        <TouchableOpacity style={{ width: "20%", }} onPress={() => {
-                            setFilterModalVisible(true);
-                        }}>
-                            <View style={style.filterBookmarkWrap}>
-                                <Image style={style.filterBookmark} source={require("../../assets/imgs/icons/filter.png")} />
-                            </View>
-                        </TouchableOpacity>
-
-                    </View>
-
-                    {
-                        AgendaData?.map((a: any, index: number) => {
-                            var item: AgendaModel = a;
-                            var findBookmark = bookmarkSessions.find((f => f == item.ItemID.toString()));
-
-                            return (
-                                <TouchableOpacity key={index} onPress={() => {
-                                    navigation.replace("AgendaDetail", { id: item.ItemID.toString() })
+                            <View style={{
+                                flexDirection: "row",
+                                gap: 10,
+                                alignItems: "center",
+                                position: "relative",
+                                top: 55,
+                                left: 15
+                            }}>
+                                <View style={{
+                                    backgroundColor: Variables.White,
+                                    borderRadius: 50,
+                                    padding: 5,
+                                    borderColor: "#00000010",
+                                    borderWidth: 2,
+                                    display: "flex",
+                                    alignItems: "center"
                                 }}>
-                                    <View style={style.AgendaContentWrap}>
-                                        <Text style={[style.AgendaContentTime, { color: ActiveEvent?.PrimaryColor }]}>{item.StartTime} - {item.EndTime}</Text>
-                                        <Text style={[style.AgendaContentName, {fontWeight: "600", marginBottom: 5}]}>{item.SessionName}</Text>
-                                        {
-                                            item.SessionType && (
-                                                <Text style={style.AgendaContentName}>Session Type: {item.SessionType}</Text>
-                                            )
-                                        }
+                                    <TouchableOpacity onPress={(e) => {
+                                        navigation.goBack();
+                                    }}>
+                                        <Ionicons
+                                            style={{
+                                                height: 25,
+                                                width: 25,
+                                            }}
+                                            name={"arrow-back-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                    </TouchableOpacity>
+                                </View>
 
-                                        {
-                                            item.Track && (
-                                                <Text style={style.AgendaContentName}>Track: {item.Track}</Text>
-                                            )
-                                        }
+                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>Agenda</Text>
+                            </View>
 
-                                        {
-                                            item.Room && (
-                                                <Text style={style.AgendaContentName}>Room: {item.Room}</Text>
-                                            )
-                                        }
+                            <View style={{ paddingHorizontal: 15 }}>
+                                <View style={{
+                                    marginTop: 75,
+                                    marginBottom: 20,
+                                    borderTopWidth: 1,
+                                    borderColor: Variables.White,
+                                }}></View>
+                            </View>
 
-                                        <TouchableOpacity style={style.shortBookmarkWrap} key={index} onPress={() => {
-                                            SessionBookmark(item.ItemID.toString());
+                            <View style={[style.PageFilterWrap]}>
+                                <View style={{
+                                    backgroundColor: Variables.White,
+                                    flex: 1,
+                                    borderRadius: 50,
+                                    flexDirection: "row",
+                                    alignItems: "center",
+                                    paddingLeft: 15,
+                                    overflow: "hidden"
+                                }}>
+
+                                    <Ionicons
+                                        style={{
+                                            height: 25,
+                                            width: 25,
+                                        }}
+                                        name={"search-outline"} size={25} color={Variables.PlaceHolderColor} />
+
+                                    <TextInput
+                                        value={keySearch}
+                                        onChangeText={setKeySearch}
+                                        style={style.PageFilterField}
+                                        placeholder="Search..."
+                                        placeholderTextColor={Variables.PlaceHolderColor}
+                                    />
+
+                                    <TouchableOpacity style={[style.PageFilterButtonWrap, { backgroundColor: loggedData?.event?.PrimaryColor, opacity: loading ? 0.7 : 1 }]}
+                                        disabled={btnLoading}
+                                        onPress={() => {
+                                            setBtnLoading(true);
+                                            Keyboard.dismiss();
+                                            filterAgenda()
                                         }}>
-                                            {
-                                                findBookmark ? (
-                                                    <Image source={require("../../assets/imgs/icons/short-bookmark-active.png")} />
-                                                ) : (
-                                                    <Image source={require("../../assets/imgs/icons/short-bookmark.png")} />
-                                                )
-                                            }
-                                        </TouchableOpacity>
+                                        {btnLoading ? <ActivityIndicator color={Variables.White} /> : <Text style={{ color: Variables.White, textAlign: "center" }}>Search</Text>}
+                                    </TouchableOpacity>
+                                </View>
+
+                                <TouchableOpacity onPress={(e) => {
+                                    setFilterModalVisible(true);
+                                }}>
+                                    <View style={{ backgroundColor: Variables.White, borderRadius: "50%", padding: 5 }}>
+                                        <Ionicons
+                                            style={{
+                                                height: 25,
+                                                width: 25,
+                                            }}
+                                            name={"options-outline"} size={25} color={loggedData?.event.PrimaryColor} />
                                     </View>
                                 </TouchableOpacity>
 
-                            )
-                        })
-                    }
-
-
-                </ScrollView>
-
-            </View>
-
-            <FooterComponent userId={userId} activeEvent={ActiveEvent} />
-
-            {
-                !isLoaded && (
-                    <LoaderComponent />
-                )
-            }
-
-            {/* Filter Day Popup Modal */}
-            <Modal
-                animationType="fade" // Options: "slide", "fade", "none"
-                transparent={true} // Makes background transparent
-                visible={filterDayModalVisible}
-                onRequestClose={() => setFilterDayModalVisible(false)} // Close on back button (Android)
-            >
-                <TouchableWithoutFeedback onPress={() => setFilterDayModalVisible(false)}>
-                    <View style={modalstyle.modalBackground}>
-                        <View style={modalstyle.modalContainer}>
-                            <View style={style.agendaFilterWrap}>
-                                <ScrollView>
-                                    <Text style={{ fontWeight: "600", fontSize: 18, marginBottom: 5 }}>Select Day:</Text>
-
-                                    {
-                                        agendaFilters?.Days.map((d: any, index: number) => {
-                                            var item: AgendaDaysModel = d;
-                                            return (
-                                                <TouchableOpacity key={index} onPress={() => {
-                                                    setIsLoaded(false);
-                                                    setFilterDay(item.ItemID.toString());
-                                                    setFilterDayModalVisible(false);
-                                                }}>
-                                                    <Text style={style.agendaFilterItemWrap}>{item.Name}</Text>
-                                                </TouchableOpacity>
-                                            )
-                                        })
-                                    }
-                                </ScrollView>
                             </View>
-                        </View>
-                    </View>
-                </TouchableWithoutFeedback>
-            </Modal>
+                        </ImageBackground>
 
-            <Modal
-                animationType="fade" // Options: "slide", "fade", "none"
-                transparent={true} // Makes background transparent
-                visible={filterModalVisible}
-                onRequestClose={() => setFilterModalVisible(false)} // Close on back button (Android)
-            >
-                <View style={modalstyle.modalBackground}>
-                    <View style={modalstyle.modalContainer}>
-                        <TouchableOpacity
-                            onPress={() => setFilterModalVisible(false)}
-                            style={modalstyle.close}
-                        >
-                            <Text style={{ fontSize: 12, fontWeight: "bold" }}>✕</Text>
-                        </TouchableOpacity>
-                        <View style={style.agendaFilterWrap}>
-                            <Text style={{ fontWeight: "600", fontSize: 18, marginBottom: 5 }}>Filter by session types:</Text>
-                            <ScrollView
-                                nestedScrollEnabled={true}
-                                style={{ height: 300, marginBottom: 10 }}
-                                keyboardShouldPersistTaps="handled"
-                            >
 
-                                <View>
-                                    {
-                                        agendaFilters?.SessionTypes.map((m: any) => {
-                                            var item: AgendaSessionTypesModel = m;
-                                            const isChecked = selectedSessionTypes.includes(item.ItemID);
-                                            return (
-                                                <View key={item.ItemID} style={{ flexDirection: "row", alignItems: "flex-start", marginBottom: 5 }}>
-                                                    <CheckBox
-                                                        value={isChecked}
-                                                        onValueChange={() => toggleCheckbox(item.ItemID)}
-                                                        tintColors={{ true: '#007AFF', false: '#999' }}
-                                                        style={{
-                                                            transform: Platform.OS === 'ios' ? [{ scaleX: 0.8 }, { scaleY: 0.8 }] : [],
-                                                            marginRight: 5,
+                        <View style={style.PageWrap}>
+
+                            <View style={{ paddingHorizontal: 15 }}>
+
+                                <View style={{ marginBottom: 20 }}>
+                                    <ScrollView
+                                        horizontal
+                                        showsHorizontalScrollIndicator={false}
+                                        contentContainerStyle={{ alignSelf: "flex-start" }}
+                                    >
+                                        {
+                                            agendaFilters?.Days.map((d: AgendaDaysModel, index: number) => {
+                                                return (
+
+                                                    <TouchableOpacity key={index} style={{ marginRight: 5 }}
+                                                        onPress={(e) => {
+                                                            if (d.ItemID.toString() != filterDay) {
+                                                                setLoading(true);
+                                                                setFilterDay(d.ItemID.toString());
+                                                            }
                                                         }}
-                                                    />
-                                                    <Text style={{ fontSize: 12, marginTop: 5 }}>{item.Name}</Text>
-                                                </View>
-                                            )
-                                        })
-                                    }
-
+                                                    >
+                                                        <Text style={[genericStyle.tab, { backgroundColor: filterDay == d.ItemID.toString() ? loggedData?.event.PrimaryColor : loggedData?.event.PrimaryColorOpacity }]}>{d.Name}</Text>
+                                                    </TouchableOpacity>
+                                                )
+                                            })
+                                        }
+                                    </ScrollView>
                                 </View>
 
-                            </ScrollView>
+                                {
+                                    filterAgendaData?.map((a: any, index: number) => {
+                                        var item: AgendaModel = a;
+                                        var findBookmark = bookmarkSessions.find((f => f == item.ItemID.toString()));
 
-                            <TouchableOpacity
-                                onPress={(e) => {
-                                    setIsLoaded(false);
-                                    FilterSessions();
-                                }}
+                                        return (
+                                            <TouchableOpacity key={`session-${index}`} onPress={(e) => navigation.navigate("AgendaDetail", { id: item.ItemID.toString() })}>
+                                                <View style={style.AgendaContentWrap}>
+                                                    <View>
+                                                        <Text
+                                                            numberOfLines={1}
+                                                            ellipsizeMode="tail"
+                                                            style={[style.AgendaContentType, { width: "100%" }]}>{Helpers.dateFormat(item.Date.toString())}</Text>
+                                                        <Text style={[style.AgendaContentTime]}>{Helpers.agendaTimeFormat(item.StartTime)}</Text>
+                                                        <Text style={[style.AgendaContentTime]}>{Helpers.agendaTimeFormat(item.EndTime)}</Text>
+                                                    </View>
+                                                    <View style={{ flex: 1, borderLeftWidth: 1, borderColor: Variables.TextFieldColor, paddingLeft: 15 }}>
+                                                        {
+                                                            item.SessionType && (
+                                                                <Text
+                                                                    numberOfLines={1}
+                                                                    ellipsizeMode="tail"
+                                                                    style={[style.AgendaContentType, { width: "100%" }]}>{item.SessionType}</Text>
+                                                            )
+                                                        }
+
+                                                        {
+                                                            item.SessionName && (
+                                                                <Text style={[style.AgendaContentName, { color: loggedData?.event.PrimaryColor }]}>{item.SessionName}</Text>
+                                                            )
+                                                        }
+                                                    </View>
+                                                    <TouchableOpacity style={[style.shortBookmarkWrap]} key={index} onPress={() => {
+                                                        SessionBookmark(item.ItemID.toString());
+                                                    }}>
+                                                        <Ionicons
+                                                            style={{
+                                                                height: 20,
+                                                                width: 20,
+                                                            }}
+                                                            name={`bookmark-${findBookmark ? "sharp" : "outline"}`} size={20} color={loggedData?.event.PrimaryColor} />
+                                                    </TouchableOpacity>
+                                                </View>
+                                            </TouchableOpacity>
+                                        )
+                                    })
+                                }
+                            </View>
+
+                            <Modal
+                                transparent={true} // Makes background transparent
+                                visible={filterModalVisible}
+                                onRequestClose={() => setFilterModalVisible(false)} // Close on back button (Android)
+                                animationType='slide'
+                                presentationStyle='pageSheet'
                             >
-                                <Text style={{ textAlign: "right", color: ActiveEvent?.PrimaryColor }}>Apply filter</Text>
-                            </TouchableOpacity>
+                                <View style={modalstyle.modalBackground}>
+                                    <View style={[modalstyle.modalContainer, { maxHeight: "90%" }]}>
+                                        <View style={modalstyle.modelCloseWrap}>
+                                            <Text style={modalstyle.modelFilterHeading}>Filter</Text>
+
+                                            <TouchableOpacity style={modalstyle.modelClose} onPress={(e) => {
+                                                setFilterModalVisible(false)
+                                            }}>
+                                                <Ionicons
+                                                    style={{
+                                                        height: 25,
+                                                        width: 25,
+                                                    }}
+                                                    name={"close-sharp"} size={25} color={Variables.Black} />
+                                            </TouchableOpacity>
+                                        </View>
+                                        <ScrollView style={{ flex: 1 }}>
+
+                                            <View style={{ marginBottom: 20 }}>
+                                                <Text style={{ color: loggedData?.event.PrimaryColor, fontSize: Variables.PrimaryTextSize, fontWeight: 600 }}>Tracks</Text>
+                                                {
+                                                    tracks?.map((c: string, index: number) => {
+                                                        return (
+                                                            <TouchableOpacity
+                                                                key={index}
+                                                                onPress={(e) => {
+                                                                    setFilterTracks(prev => {
+                                                                        if (prev.includes(c)) {
+                                                                            // remove category
+                                                                            return prev.filter(item => item !== c);
+                                                                        } else {
+                                                                            // add category
+                                                                            return [...prev, c];
+                                                                        }
+                                                                    });
+                                                                }}
+                                                            >
+                                                                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: Variables.TextFieldColor }} key={index}>
+
+                                                                    {
+                                                                        filterTracks?.includes(c) ? (
+                                                                            <Ionicons
+                                                                                style={{
+                                                                                    height: 20,
+                                                                                    width: 20,
+                                                                                }}
+                                                                                name={"checkbox-outline"} size={20} color={loggedData?.event.PrimaryColor} />
+                                                                        ) : (
+                                                                            <Ionicons
+                                                                                style={{
+                                                                                    height: 20,
+                                                                                    width: 20,
+                                                                                }}
+                                                                                name={"square-outline"} size={20} color={Variables.PlaceHolderColor} />
+                                                                        )
+                                                                    }
+
+                                                                    <Text style={{ color: Variables.PlaceHolderColor, fontSize: Variables.SecondaryTextSize, flex: 1 }}>{c}</Text>
+                                                                </View>
+                                                            </TouchableOpacity>
+                                                        )
+                                                    })
+                                                }
+                                            </View>
+
+                                            <View style={{ marginBottom: 20 }}>
+                                                <Text style={{ color: loggedData?.event.PrimaryColor, fontSize: Variables.PrimaryTextSize, fontWeight: 600 }}>Session Types</Text>
+                                                {
+                                                    sessionTypes?.map((c: string, index: number) => {
+                                                        return (
+                                                            <TouchableOpacity
+                                                                key={index}
+                                                                onPress={(e) => {
+                                                                    setFilterSessionTypes(prev => {
+                                                                        if (prev.includes(c)) {
+                                                                            // remove category
+                                                                            return prev.filter(item => item !== c);
+                                                                        } else {
+                                                                            // add category
+                                                                            return [...prev, c];
+                                                                        }
+                                                                    });
+                                                                }}
+                                                            >
+                                                                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: Variables.TextFieldColor }} key={index}>
+
+                                                                    {
+                                                                        filterSessionTypes?.includes(c) ? (
+                                                                            <Ionicons
+                                                                                style={{
+                                                                                    height: 20,
+                                                                                    width: 20,
+                                                                                }}
+                                                                                name={"checkbox-outline"} size={20} color={loggedData?.event.PrimaryColor} />
+                                                                        ) : (
+                                                                            <Ionicons
+                                                                                style={{
+                                                                                    height: 20,
+                                                                                    width: 20,
+                                                                                }}
+                                                                                name={"square-outline"} size={20} color={Variables.PlaceHolderColor} />
+                                                                        )
+                                                                    }
+
+                                                                    <Text style={{ color: Variables.PlaceHolderColor, fontSize: Variables.SecondaryTextSize, flex: 1 }}>{c}</Text>
+                                                                </View>
+                                                            </TouchableOpacity>
+                                                        )
+                                                    })
+                                                }
+                                            </View>
+                                        </ScrollView>
+
+                                        <TouchableOpacity style={modalstyle.ApplyButtonWrap}
+                                            onPress={(e) => {
+                                                filterAgenda();
+                                            }}
+                                        >
+                                            <Text style={[modalstyle.ApplyButton, { color: loggedData?.event.PrimaryColor, borderColor: loggedData?.event.PrimaryColor }]}>Apply Filter</Text>
+                                        </TouchableOpacity>
+
+                                    </View>
+                                </View>
+                            </Modal>
                         </View>
                     </View>
-                </View>
-            </Modal>
-        </View>
+                </ScrollView>
+                <FooterComponent activeTab={"Agenda"} />
+            </View>
+        )
     )
 }

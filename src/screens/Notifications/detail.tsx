@@ -1,6 +1,6 @@
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { StackNavigationProp } from "@react-navigation/stack";
-import { Button, Image, Linking, Modal, ScrollView, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native"
+import { Button, Image, ImageBackground, Linking, Modal, ScrollView, StatusBar, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native"
 import { RootStackParamList } from "../AppNavigator";
 import FooterComponent from "../../components/FooterComponent";
 import style from "../../assets/styles/partners";
@@ -10,9 +10,14 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import HeaderComponent from "../../components/HeaderComponent";
 import axios from "axios";
 import Globals from "../../../modules/Globals";
-import LoaderComponent from "../../components/LoaderComponent";
 import { mobileAppNotificationModel } from "../../../sysmodels/mobileAppNotificationModel";
 import ActiveEventModel from "../../../sysmodels/activeEventModel";
+import loginModel from "../../../sysmodels/loginModel";
+import genericStyle from "../../assets/styles/generic";
+import AttendeesListSkeleton from "../Attendees/listskeleton";
+import Variables from "../../../modules/Variables";
+import Ionicons from "react-native-vector-icons/Ionicons";
+import * as RNLocalize from "react-native-localize";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'NotificationDetail'>;
 
@@ -23,24 +28,26 @@ export default function NotificationDetail() {
     const route = useRoute();
     const { id } = route.params as { id: string };
 
-    const [partner, setPartne] = useState<mobileAppNotificationModel>();
+    const deviceTimeZone = RNLocalize.getTimeZone();
 
-    const [uniqueId, setUniqueId] = useState("");
+    const [notification, setNotification] = useState<mobileAppNotificationModel>();
 
-    const [userId, setUserId] = useState("");
+    const [loggedData, setLoggedinData] = useState<loginModel>();
 
-    const [ActiveEvent, setActiveEvent] = useState<ActiveEventModel>();
+    const [loading, setLoading] = useState(true);
 
-    const [isLoaded, setIsLoaded] = useState(false);
+    const [isTop, setIsTop] = useState(true);
 
-    const previousRoute = { name: "Notifications", params: {} };
+    const handleScroll = (event: { nativeEvent: { contentOffset: { y: any; }; }; }) => {
+        const offsetY = event.nativeEvent.contentOffset.y;
+        setIsTop(offsetY <= 30);
+    };
 
     useEffect(() => {
         const checkLoggedIn = async () => {
-            const loggedData = await Helpers.GetLoggedData();
+            const loggedData: loginModel = await Helpers.GetLoggedData();
             if (loggedData) {
-                setUniqueId(loggedData.uniqueId);
-                setUserId(loggedData.id);
+                setLoggedinData(loggedData);
             } else {
                 if (!navigation.isFocused()) return; // prevent loop
                 navigation.replace("Events"); // use replace instead of navigate
@@ -50,56 +57,104 @@ export default function NotificationDetail() {
     }, []);
 
     useEffect(() => {
-        if (!uniqueId) return; // only run if eventId is set
-        axios.get(`${Globals.API_URL}Generic/Events?name=${Globals.App_Name}`)
-            .then((r: any) => {
-                const response: Array<ActiveEventModel> = r.data;
-                const find = response.find(f => f.UniqueId == uniqueId);
-
-                if (find) {
-                    setActiveEvent(find);
-                } else {
-                    if (navigation.isFocused()) {
-                        navigation.replace("Events");
-                    }
-                }
-            });
-    }, [uniqueId]);
-
-    useEffect(() => {
-        if (id) {
-            axios.get(`${Globals.API_URL}Notification/GetNotification?id=${id}`).then((r: any) => {
-                const response: mobileAppNotificationModel = r.data;
-                setPartne(response);
-                setIsLoaded(true);
-            })
+        if (loggedData) {
+            GetNotification();
         }
-    }, [id]);
+    }, [loggedData]);
+
+    function GetNotification() {
+        axios.get(`${Globals.API_URL}Notification/GetNotification?id=${id}&timezone=${deviceTimeZone}`).then((r: any) => {
+            const response: mobileAppNotificationModel = r.data;
+            setNotification(response);
+            setLoading(false);
+        })
+    }
 
     return (
-        <View style={style.PageWrap}>
-            <HeaderComponent heading="Notification" previousRoute={previousRoute} primaryColor={ActiveEvent?.PrimaryColor} />
-            <View style={{ marginTop: 50, flex: 1 }}>
-                <ScrollView>
+        loading ? (
+            <AttendeesListSkeleton />
+        ) : (
+            <View style={genericStyle.screenWrapper}>
 
-                    <View style={[style.PartnerDetailContentWrap]}>
+                <StatusBar barStyle="light-content" backgroundColor={isTop ? "transparent" : Variables.Black} translucent />
 
-                        <Text style={style.PartnerDetailHeading}>{partner?.Title}</Text>
-                        <Text style={style.PartnerDetailValue}>{partner?.Body}</Text>
+                <ScrollView onScroll={handleScroll} contentContainerStyle={{ flexGrow: 1 }}>
+                    <View style={[genericStyle.screenHeader, { paddingTop: 0 }]}>
 
+                        <ImageBackground
+                            source={{ uri: loggedData?.event.PageShortBackground }}
+                            style={{
+                                width: "100%",
+                                justifyContent: "center",
+                            }}
+                            resizeMode="cover"
+                        >
+
+                            <View style={{
+                                flexDirection: "row",
+                                gap: 10,
+                                alignItems: "center",
+                                position: "relative",
+                                top: 55,
+                                left: 15
+                            }}>
+                                <View style={{
+                                    backgroundColor: Variables.White,
+                                    borderRadius: 50,
+                                    padding: 5,
+                                    borderColor: "#00000010",
+                                    borderWidth: 2,
+                                    display: "flex",
+                                    alignItems: "center"
+                                }}>
+                                    <TouchableOpacity onPress={(e) => {
+                                        navigation.goBack();
+                                    }}>
+                                        <Ionicons
+                                            style={{
+                                                height: 25,
+                                                width: 25,
+                                            }}
+                                            name={"arrow-back-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                    </TouchableOpacity>
+                                </View>
+
+                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>Notification</Text>
+                            </View>
+
+                            <View style={{ paddingHorizontal: 15 }}>
+                                <View style={{
+                                    marginTop: 90,
+                                }}></View>
+                            </View>
+
+                        </ImageBackground>
+                        <View style={style.PageWrap}>
+                            <View style={[style.PartnerDetailContentWrap]}>
+                                <Text style={[style.PartnerDetailHeading, { textAlign: "left", marginBottom: 5 }]}>{notification?.Title}</Text>
+
+                                {
+                                    notification?.CreatedTime && (
+                                        <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginBottom: 5 }}>
+                                            <Ionicons
+                                                style={{
+                                                    height: 20,
+                                                    width: 20,
+                                                }}
+                                                name={"time-outline"} size={20} color={Variables.Black} />
+
+                                            <Text style={[{ fontSize: Variables.SmallTextSize, marginVertical: 5 }]}>{Helpers.fullDateTimeFormat(notification?.CreatedTime)}</Text>
+                                        </View>
+                                    )
+                                }
+
+                                <Text style={style.PartnerDetailValue}>{notification?.Body}</Text>
+                            </View>
+                        </View>
                     </View>
-
-                </ScrollView>
-
+                </ScrollView >
+                <FooterComponent activeTab={"Home"} />
             </View>
-
-            <FooterComponent userId={userId} activeEvent={ActiveEvent} />
-
-            {
-                !isLoaded && (
-                    <LoaderComponent />
-                )
-            }
-        </View>
+        )
     )
 }

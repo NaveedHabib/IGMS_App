@@ -5,12 +5,12 @@ const style = StyleSheet.create({
     DashboardWrap: {
         flex: 1,
         backgroundColor: "white",
+       
     },
 
     BannerWrap: {
         width: "100%",
         position: "relative",
-        marginBottom: 10,
         borderBottomWidth: 1,
         borderBottomColor: Variables.PrimaryColorOpacity,
     },

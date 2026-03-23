@@ -1,22 +1,28 @@
-import { useNavigation, useRoute } from "@react-navigation/native";
+import { useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
 import { StackNavigationProp } from "@react-navigation/stack";
-import { Alert, Button, Dimensions, Image, Linking, Modal, PermissionsAndroid, Platform, Pressable, ScrollView, Text, TouchableOpacity, View } from "react-native"
+import { Alert, Button, Dimensions, Image, ImageBackground, Keyboard, KeyboardAvoidingView, Linking, Modal, PermissionsAndroid, Platform, Pressable, ScrollView, StatusBar, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native"
 import { RootStackParamList } from "../AppNavigator";
 import FooterComponent from "../../components/FooterComponent";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Helpers from "../../../modules/Helpers";
 import HeaderComponent from "../../components/HeaderComponent";
 import axios from "axios";
 import Globals from "../../../modules/Globals";
 import style from "../../assets/styles/partners";
-import LoaderComponent from "../../components/LoaderComponent";
-import ActiveEventModel, { EventItemModel } from "../../../sysmodels/activeEventModel";
 import { Camera, useCameraDevice, useCameraDevices, useCameraPermission, useCodeScanner } from "react-native-vision-camera";
 import { RegistrantViewModel } from "../../../sysmodels/AttendeesModel";
 import { BoxImage, RoundImage } from "../../components/ImageComponent";
 import Variables from "../../../modules/Variables";
 import modalstyle from "../../assets/styles/modal";
 import { check, openSettings, PERMISSIONS, request, RESULTS } from "react-native-permissions";
+import Permissions from "../../../modules/Permissions";
+import genericStyle from "../../assets/styles/generic";
+import loginModel from "../../../sysmodels/loginModel";
+import PartnerListSkeleton from "../Partners/skeleton";
+import Ionicons from "react-native-vector-icons/Ionicons";
+import AttendeesListSkeleton from "../Attendees/listskeleton";
+import { useDispatch } from "react-redux";
+import { setCurrentChatId, setUnseenChat } from "../../../redux/chatSlice";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'Contacts'>;
 
@@ -24,16 +30,15 @@ export default function Contacts() {
 
     const navigation = useNavigation<NavigationProp>();
 
-    const [uniqueId, setUniqueId] = useState("");
+    const dispatch = useDispatch();
+    
+    const [loggedData, setLoggedinData] = useState<loginModel>();
 
-    const [userId, setUserId] = useState("");
+    const [refreshKey, setRefreshKey] = useState(0);
 
-    const [ActiveEvent, setActiveEvent] = useState<ActiveEventModel>();
+    const [loading, setLoading] = useState(true);
 
     const [isQrCodeLoaded, setIsQrCodeLoaded] = useState(false);
-    const [isLoaded, setIsLoaded] = useState(false);
-
-    const previousRoute = { name: "Dashboard", params: {} };
 
     const [contacts, setContacts] = useState<Array<RegistrantViewModel>>();
     const [selectcontact, setSelectContact] = useState<RegistrantViewModel>();
@@ -43,12 +48,25 @@ export default function Contacts() {
     const [scannedData, setScannedData] = useState<string | null>(null);
     const device = useCameraDevice('back');
 
+    const [isTop, setIsTop] = useState(true);
+
+    const handleScroll = (event: { nativeEvent: { contentOffset: { y: any; }; }; }) => {
+        const offsetY = event.nativeEvent.contentOffset.y;
+        setIsTop(offsetY <= 30);
+    };
+
+    useFocusEffect(
+        useCallback(() => {
+            ChatUnseenCount();
+            dispatch(setCurrentChatId(""));
+        }, [])
+    );
+
     useEffect(() => {
         const checkLoggedIn = async () => {
-            const loggedData = await Helpers.GetLoggedData();
+            const loggedData: loginModel = await Helpers.GetLoggedData();
             if (loggedData) {
-              setUniqueId(loggedData.uniqueId);
-                setUserId(loggedData.id);
+                setLoggedinData(loggedData);
             } else {
                 if (!navigation.isFocused()) return; // prevent loop
                 navigation.replace("Events"); // use replace instead of navigate
@@ -57,129 +75,45 @@ export default function Contacts() {
         checkLoggedIn();
     }, []);
 
-  useEffect(() => {
-        if (!uniqueId) return; // only run if eventId is set
-        axios.get(`${Globals.API_URL}Generic/Events?name=${Globals.App_Name}`)
-            .then((r: any) => {
-                const response: Array<ActiveEventModel> = r.data;
-                const find = response.find(f => f.UniqueId == uniqueId);
-
-                if (find) {
-                    setActiveEvent(find);
-                } else {
-                    if (navigation.isFocused()) {
-                        navigation.replace("Events");
-                    }
-                }
-            });
-    }, [uniqueId]);
-
     useEffect(() => {
-        if (Platform.OS == "android") {
-            requestCameraPermission();
-        }
-        else {
-            requestCameraPermissionIOS();
-        }
-
-    }, []);
-
-    async function requestCameraPermission() {
-        
-        try {
-            const granted = await PermissionsAndroid.request(
-                PermissionsAndroid.PERMISSIONS.CAMERA,
-                {
-                    title: "Camera Permission",
-                    message: "App needs camera access to scan QR codes",
-                    buttonNeutral: "Ask Me Later",
-                    buttonNegative: "Cancel",
-                    buttonPositive: "OK"
-                }
-            );
-
-            if (granted === PermissionsAndroid.RESULTS.GRANTED) {
-                setHasPermission(true);
-
-            } else if (granted === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) {
-                Alert.alert(
-                    "Permission Required",
-                    "Camera access was permanently denied. Please enable it in app settings.",
-                    [
-                        { text: "Cancel", style: "cancel" },
-                        { text: "Open Settings", onPress: () => Linking.openSettings() }
-                    ]
-                );
+        const checkPermission = async () => {
+            if (Platform.OS === "android") {
+                const granted = await Permissions.requestCameraPermissionAndroid();
+                setHasPermission(granted);
             } else {
-                console.log("❌ Camera permission denied");
+                const granted = await Permissions.requestCameraPermissionIOS();
+                setHasPermission(granted);
             }
-        } catch (err) {
-            console.warn(err);
-        }
-    }
+        };
 
- async function requestCameraPermissionIOS() {
-    
-  const permission = PERMISSIONS.IOS.CAMERA;
-  // First check existing status
-  const currentStatus = await check(permission);
-  
-  if (currentStatus === RESULTS.GRANTED) {
-    setHasPermission(true);
-    return;
-  }
-
-  if (currentStatus === RESULTS.BLOCKED) {
-    Alert.alert(
-      'Permission Required',
-      'Camera access was blocked. Please enable it in Settings.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Open Settings', onPress: () => openSettings() },
-      ]
-    );
-    return;
-  }
-
-  // Request permission if not granted yet
-  const result = await request(permission);
-
-  switch (result) {
-    case RESULTS.GRANTED:
-      setHasPermission(true);
-      break;
-    case RESULTS.BLOCKED:
-      Alert.alert(
-        'Permission Required',
-        'Camera access was blocked. Please enable it in Settings.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Open Settings', onPress: () => openSettings() },
-        ]
-      );
-      break;
-    default:
-      console.log('Camera permission denied or not determined:', result);
-      break;
-  }
-}
+        checkPermission();
+    }, [refreshKey]);
 
     useEffect(() => {
-        if (userId) {
+        if (loggedData) {
             getContacts();
         }
-    }, [userId]);
+    }, [loggedData]);
+
+    function ChatUnseenCount() {
+        axios.get(`${Globals.API_URL}Chat/ChatUnSeenCount?userid=${loggedData?.id}`).then((r: any) => {
+            const response: number = r.data;
+            dispatch(setUnseenChat(response));
+        })
+    }
 
     function getContacts() {
-        axios.get(`${Globals.API_URL}Registration/GetContacts?user_id=${userId}`).then((r: any) => {
+        axios.get(`${Globals.API_URL}Registration/GetContacts?user_id=${loggedData?.id}`).then((r: any) => {
             const response: Array<RegistrantViewModel> = r.data;
             setContacts(response);
-            setIsLoaded(true);
+            setLoading(false);
         });
     }
 
     function DeleteContact(id: any) {
-        axios.get(`${Globals.API_URL}Registration/DeleteBusinessContacts?user_id=${userId}&eventId=${ActiveEvent?.EventId}&contact_id=${id}`).then((r: any) => {
+        setLoading(true);
+
+        axios.get(`${Globals.API_URL}Registration/DeleteBusinessContacts?user_id=${loggedData?.id}&eventId=${loggedData?.event?.EventId}&contact_id=${id}`).then((r: any) => {
             const response: boolean = r.data;
             getContacts();
         });
@@ -194,7 +128,7 @@ export default function Contacts() {
                 if (data) {
                     setScannedData(data); // Store the data to stop continuous scanning
 
-                    axios.get(`${Globals.API_URL}Registration/CreateBusinessContacts?user_id=${userId}&eventId=${ActiveEvent?.EventId}&contact_id=${data}`).then((r: any) => {
+                    axios.get(`${Globals.API_URL}Registration/CreateBusinessContacts?user_id=${loggedData?.id}&eventId=${loggedData?.event?.EventId}&contact_id=${data}`).then((r: any) => {
                         const response: string = r.data;
 
                         Alert.alert(
@@ -205,7 +139,8 @@ export default function Contacts() {
                                     text: 'OK', onPress: () => {
                                         setScannedData(null),
                                             setIsQrCodeLoaded(false),
-                                            getContacts()
+                                            setLoading(true);
+                                        getContacts()
                                     }
                                 }, // Re-enable scanning
                             ],
@@ -236,7 +171,7 @@ export default function Contacts() {
                                 onPress={() => setIsQrCodeLoaded(false)} // 👈 turn camera off
                                 style={{
                                     backgroundColor: 'red',
-                                    padding: 10,
+                                    paddingVertical: 15,
                                     alignItems: "center",
                                 }}>
                                 <Text style={{ color: 'white' }}>Close Scanner</Text>
@@ -244,235 +179,410 @@ export default function Contacts() {
                         </>
                     ) : (
                         !hasPermission ? (
-                            <View style={style.PageWrap}>
+                            <View style={genericStyle.screenWrapper}>
 
-                                <HeaderComponent heading={"Business Contacts"} previousRoute={previousRoute} primaryColor={ActiveEvent?.PrimaryColor} />
-                                <View style={{ marginTop: 50, flex: 1 }}>
-                                    <ScrollView>
-                                        <View style={{ padding: 15 }}>
-                                            <Text>No camera permission</Text>
+                                <StatusBar barStyle="light-content" backgroundColor={isTop ? "transparent" : Variables.Black} translucent />
+
+                                <ScrollView onScroll={handleScroll} contentContainerStyle={{ flexGrow: 1 }}>
+                                    <View style={[genericStyle.screenHeader, { paddingTop: 0 }]}>
+
+                                        <ImageBackground
+                                            source={{ uri: loggedData?.event.PageShortBackground }}
+                                            style={{
+                                                width: "100%",
+                                                justifyContent: "center",
+                                            }}
+                                            resizeMode="cover"
+                                        >
+
+                                            <View style={{
+                                                flexDirection: "row",
+                                                gap: 10,
+                                                alignItems: "center",
+                                                position: "relative",
+                                                top: 55,
+                                                left: 15
+                                            }}>
+                                                <View style={{
+                                                    backgroundColor: Variables.White,
+                                                    borderRadius: 50,
+                                                    padding: 5,
+                                                    borderColor: "#00000010",
+                                                    borderWidth: 2,
+                                                    display: "flex",
+                                                    alignItems: "center"
+                                                }}>
+                                                    <TouchableOpacity onPress={(e) => {
+                                                        navigation.goBack();
+                                                    }}>
+                                                        <Ionicons
+                                                            style={{
+                                                                height: 25,
+                                                                width: 25,
+                                                            }}
+                                                            name={"arrow-back-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                                    </TouchableOpacity>
+                                                </View>
+
+                                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>Business Contacts</Text>
+                                            </View>
+
+                                            <View style={{ paddingHorizontal: 15 }}>
+                                                <View style={{
+                                                    marginTop: 90,
+                                                }}></View>
+                                            </View>
+                                        </ImageBackground>
+
+                                        <View style={style.PageWrap}>
+                                            <ScrollView>
+                                                <View style={{ paddingHorizontal: 15 }}>
+                                                    <Text style={{ marginBottom: 15 }}>
+                                                        Camera access is disabled. Tap below to open Settings and enable permission.
+                                                    </Text>
+
+                                                    <View style={{ flexDirection: "row", gap: 10 }}>
+                                                        <TouchableOpacity style={style.editMeetingWrap} onPress={(e) => {
+                                                            Linking.openSettings()
+                                                        }}>
+                                                            <Ionicons
+                                                                style={{
+                                                                    height: 15,
+                                                                    width: 15,
+                                                                }}
+                                                                name={"settings-outline"} size={15} color={Variables.Black} />
+
+                                                            <Text style={[style.editMeetingText]}>Open Settings</Text>
+                                                        </TouchableOpacity>
+
+                                                        <TouchableOpacity style={style.editMeetingWrap} onPress={(e) => {
+                                                            setRefreshKey((prev) => prev + 1)
+                                                        }}>
+                                                            <Ionicons
+                                                                style={{
+                                                                    height: 15,
+                                                                    width: 15,
+                                                                }}
+                                                                name={"refresh-outline"} size={15} color={Variables.Black} />
+
+                                                            <Text style={[style.editMeetingText]}>Refresh</Text>
+                                                        </TouchableOpacity>
+                                                    </View>
+                                                </View>
+                                            </ScrollView>
                                         </View>
-                                    </ScrollView>
 
-                                </View>
+                                    </View>
+                                </ScrollView>
+                                <FooterComponent activeTab={"Home"} />
                             </View>
 
                         ) : "Loading camera..."
                     )
                 ) : (
-                    <View style={style.PageWrap}>
+                    loading ? (
+                        <AttendeesListSkeleton />
+                    ) : (
+                        <View style={genericStyle.screenWrapper}>
 
-                        <HeaderComponent heading={"Business Contacts"} previousRoute={previousRoute} primaryColor={ActiveEvent?.PrimaryColor} />
-                        <View style={{ marginTop: 50, flex: 1 }}>
-                            <ScrollView>
+                            <StatusBar barStyle="light-content" backgroundColor={isTop ? "transparent" : Variables.Black} translucent />
 
-                                <View style={{ flexDirection: 'row', justifyContent: "flex-end", padding: 15 }}>
-                                    <TouchableOpacity onPress={(e) => {
-                                        setIsQrCodeLoaded(true);
-                                    }}>
-                                        <Text style={{
-                                            backgroundColor: ActiveEvent?.PrimaryColor,
-                                            color: "white",
-                                            paddingHorizontal: 15,
-                                            paddingVertical: 5,
-                                            borderRadius: 8,
-                                            alignItems: "center"
-                                        }}>Scan the badge</Text>
-                                    </TouchableOpacity>
-                                </View>
+                            <ScrollView onScroll={handleScroll} contentContainerStyle={{ flexGrow: 1 }}>
+                                <View style={[genericStyle.screenHeader, { paddingTop: 0 }]}>
 
-                                <View style={style.partnerContentWrap}>
-                                    {
-                                        contacts?.map((p: any, index: number) => {
-                                            var item: RegistrantViewModel = p;
-                                            return (
-                                                <TouchableOpacity key={`attendee-${index}`} onPress={() => { setSelectContact(item), setIsProfileLoaded(true) }
-                                                }>
-                                                    <View style={[style.partnerWrap, { backgroundColor: ActiveEvent?.PrimaryColorOpacity }]}>
-                                                        {
-                                                            BoxImage(item.ProfilePicture, `${item.FirstName} ${item.LastName}`)
-                                                        }
-                                                        <View style={style.partnerContent}>
-                                                            <Text style={style.partnerContentName}>{item.FirstName} {item.LastName}</Text>
-                                                            <Text style={style.partnerContentSubName}>{item.JobTitle}</Text>
-                                                            <Text style={style.partnerContentSubName}>{item.Company}</Text>
-                                                        </View>
-                                                        <Text style={style.partnerContentLabel}>{item.AccessPackage}</Text>
-                                                    </View>
-                                                </TouchableOpacity>
-                                            )
-                                        })
-                                    }
-                                </View>
-
-                            </ScrollView>
-                        </View>
-                        <Modal
-                            animationType="fade" // Options: "slide", "fade", "none"
-                            transparent={true} // Makes background transparent
-                            visible={isProfileLoaded}
-                            onRequestClose={() => setIsProfileLoaded(false)} // Close on back button (Android)
-                        >
-                            <View style={modalstyle.modalBackground}>
-                                <View style={modalstyle.modalContainer}>
-                                    <TouchableOpacity
-                                        onPress={() => {
-                                            setIsProfileLoaded(false),
-                                                setSelectContact(new RegistrantViewModel())
-                                        }
-                                        }
-                                        style={modalstyle.close}
+                                    <ImageBackground
+                                        source={{ uri: loggedData?.event.PageShortBackground }}
+                                        style={{
+                                            width: "100%",
+                                            justifyContent: "center",
+                                        }}
+                                        resizeMode="cover"
                                     >
-                                        <Text style={{ fontSize: 12, fontWeight: "bold" }}>✕</Text>
-                                    </TouchableOpacity>
-                                    <View style={style.agendaFilterWrap}>
-                                        <ScrollView
-                                            nestedScrollEnabled={true}
-                                            style={{ height: 300, marginBottom: 10 }}
-                                            keyboardShouldPersistTaps="handled"
-                                        >
 
-                                            <View style={[style.PartnerDetailContentWrap]}>
-
-                                                <View>
-                                                    <Text style={[style.PartnerDetailLabel, { color: ActiveEvent?.PrimaryColor }]}>Name</Text>
-                                                    <Text style={style.PartnerDetailValue}>{selectcontact?.FirstName} {selectcontact?.LastName}</Text>
-                                                </View>
-                                                {
-                                                    selectcontact?.Company && (
-                                                        <View>
-                                                            <Text style={[style.PartnerDetailLabel, { color: ActiveEvent?.PrimaryColor }]}>Organization</Text>
-                                                            <Text style={style.PartnerDetailValue}>{selectcontact?.Company}</Text>
-                                                        </View>
-                                                    )
-                                                }
-
-                                                {
-                                                    selectcontact?.JobTitle && (
-                                                        <View>
-                                                            <Text style={[style.PartnerDetailLabel, { color: ActiveEvent?.PrimaryColor }]}>Job Title</Text>
-                                                            <Text style={style.PartnerDetailValue}>{selectcontact?.JobTitle}</Text>
-                                                        </View>
-                                                    )
-                                                }
-
-                                                {
-                                                    selectcontact?.Country && (
-                                                        <View>
-                                                            <Text style={[style.PartnerDetailLabel, { color: ActiveEvent?.PrimaryColor }]}>Country</Text>
-                                                            <Text style={style.PartnerDetailValue}>{selectcontact?.Country}</Text>
-                                                        </View>
-                                                    )
-                                                }
-
-                                                {
-                                                    selectcontact?.MyProfile && (
-                                                        <View>
-                                                            <Text style={[style.PartnerDetailLabel, { color: ActiveEvent?.PrimaryColor }]}>Nature of your business</Text>
-                                                            <Text style={style.PartnerDetailValue}>{selectcontact?.MyProfile}</Text>
-                                                        </View>
-                                                    )
-                                                }
-
-                                                {
-                                                    selectcontact?.MyInterest && (
-                                                        <View>
-                                                            <Text style={[style.PartnerDetailLabel, { color: ActiveEvent?.PrimaryColor }]}>Interested in</Text>
-                                                            <Text style={style.PartnerDetailValue}>{selectcontact?.MyInterest}</Text>
-                                                        </View>
-                                                    )
-                                                }
-
-                                                {
-                                                    selectcontact?.Linkedin && (
-                                                        <View>
-                                                            <Text style={[style.PartnerDetailLabel, { color: ActiveEvent?.PrimaryColor }]}>Linkedin</Text>
-                                                            <TouchableOpacity onPress={() => {
-                                                                Linking.openURL(selectcontact.Linkedin)
-                                                            }}>
-                                                                <Text style={style.PartnerDetailValue}>Click to open profile</Text>
-                                                            </TouchableOpacity>
-                                                        </View>
-                                                    )
-                                                }
-
-                                                {
-                                                    selectcontact?.AccessPackage && (
-                                                        <View>
-                                                            <Text style={[style.PartnerDetailLabel, { color: ActiveEvent?.PrimaryColor }]}>Package</Text>
-                                                            <Text style={style.PartnerDetailValue}>{selectcontact?.AccessPackage}</Text>
-                                                        </View>
-                                                    )
-                                                }
-
+                                        <View style={{
+                                            flexDirection: "row",
+                                            gap: 10,
+                                            alignItems: "center",
+                                            position: "relative",
+                                            top: 55,
+                                            left: 15
+                                        }}>
+                                            <View style={{
+                                                backgroundColor: Variables.White,
+                                                borderRadius: 50,
+                                                padding: 5,
+                                                borderColor: "#00000010",
+                                                borderWidth: 2,
+                                                display: "flex",
+                                                alignItems: "center"
+                                            }}>
+                                                <TouchableOpacity onPress={(e) => {
+                                                    navigation.goBack();
+                                                }}>
+                                                    <Ionicons
+                                                        style={{
+                                                            height: 25,
+                                                            width: 25,
+                                                        }}
+                                                        name={"arrow-back-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                                </TouchableOpacity>
                                             </View>
-                                        </ScrollView>
 
-                                        <View style={{ flexDirection: 'row', alignItems: "flex-start" }}>
-                                            <TouchableOpacity
-                                                style={{ width: "50%", paddingRight: 5 }}
-                                                onPress={(e) => {
-                                                    navigation.replace("AttendeesDetail", { id: selectcontact?.RegisterFormID.toString() })
-                                                }}
-                                            >
-                                                <Text style={{
-                                                    textAlign: "center",
-                                                    backgroundColor: ActiveEvent?.PrimaryColor,
-                                                    color: "white",
-                                                    borderRadius: 8,
-                                                    paddingVertical: 5,
-                                                }}
-                                                >Visit Profile</Text>
-                                            </TouchableOpacity>
+                                            <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>Business Contacts</Text>
+                                        </View>
 
-                                            <TouchableOpacity
-                                                style={{ width: "50%", paddingLeft: 5 }}
-                                                onPress={(e) => {
-                                                    Alert.alert(
-                                                        'Delete Contact!',
-                                                        'Are you sure you want to delete this contact?',
-                                                        [
-                                                            {
-                                                                text: 'Yes', onPress: () => {
-                                                                    DeleteContact(selectcontact?.RegisterFormID.toString()),
-                                                                        setIsProfileLoaded(false),
-                                                                        setSelectContact(new RegistrantViewModel())
-                                                                },
-                                                                style: 'destructive'
-                                                            },
-                                                            {
-                                                                text: 'No', onPress: () => {
+                                        <View style={{ paddingHorizontal: 15 }}>
+                                            <View style={{
+                                                marginTop: 90,
+                                            }}></View>
+                                        </View>
+                                    </ImageBackground>
 
-                                                                },
-                                                                style: 'cancel'
-                                                            },
-                                                        ],
-                                                        { cancelable: false }
-                                                    );
-                                                }}
-                                            >
-                                                <Text style={{
-                                                    textAlign: "center",
-                                                    backgroundColor: Variables.DangerColor,
-                                                    color: "white",
-                                                    borderRadius: 8,
-                                                    paddingVertical: 5,
-                                                }}>Delete Contact</Text>
-                                            </TouchableOpacity>
+                                    <View style={style.PageWrap}>
+                                        <View style={style.partnerContentWrap}>
+                                            <View style={{ flexDirection: 'row', justifyContent: "flex-end", marginBottom: 15 }}>
+                                                <TouchableOpacity style={style.editMeetingWrap} onPress={(e) => {
+                                                    setIsQrCodeLoaded(true);
+                                                }}>
+                                                    <Ionicons
+                                                        style={{
+                                                            height: 15,
+                                                            width: 15,
+                                                        }}
+                                                        name={"qr-code-outline"} size={15} color={Variables.Black} />
+
+                                                    <Text style={[style.editMeetingText]}>Scan the badge</Text>
+                                                </TouchableOpacity>
+                                            </View>
+
+                                            {
+                                                contacts?.map((p: any, index: number) => {
+                                                    var item: RegistrantViewModel = p;
+                                                    return (
+                                                        <TouchableOpacity key={`registrant-${index}`} onPress={(e) => {
+                                                            setSelectContact(item);
+                                                            setIsProfileLoaded(true);
+                                                        }}>
+                                                            <View style={[style.partnerWrap, { paddingVertical: 20, backgroundColor: loggedData?.event.PrimaryColorOpacity }]}>
+                                                                {
+                                                                    RoundImage(item.ProfilePicture, `${item.FirstName} ${item.LastName}`, 75)
+                                                                }
+                                                                <View style={style.partnerContent}>
+                                                                    <Text style={style.partnerContentName}>{item.FirstName} {item.LastName}</Text>
+                                                                    <Text
+                                                                        numberOfLines={1}
+                                                                        ellipsizeMode="tail"
+                                                                        style={[style.partnerContentSubName, { width: "100%" }]}>{item.JobTitle}</Text>
+                                                                    <Text
+                                                                        numberOfLines={1}
+                                                                        ellipsizeMode="tail"
+                                                                        style={[style.partnerContentSubName, { width: "100%" }]}>{item.Company}</Text>
+                                                                </View>
+
+                                                                {/* <View style={{
+                                                                    borderColor: loggedData?.event.PrimaryColor,
+                                                                    borderRadius: 50,
+                                                                    borderWidth: 1,
+                                                                    padding: 2
+                                                                }}>
+                                                                    <Ionicons
+                                                                        style={{
+                                                                            height: 25,
+                                                                            width: 25,
+                                                                        }}
+                                                                        name={"arrow-forward-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                                                </View> */}
+                                                            </View>
+
+                                                            <Text style={{
+                                                                fontSize: Variables.SmallTextSize,
+                                                                color: Variables.White,
+                                                                backgroundColor: loggedData?.event.PrimaryColor,
+                                                                borderTopLeftRadius: 2,
+                                                                borderBottomLeftRadius: 15,
+                                                                borderTopRightRadius: 10,
+                                                                borderBottomRightRadius: 2,
+                                                                paddingHorizontal: 20,
+                                                                paddingVertical: 3,
+                                                                position: "absolute",
+                                                                top: 0,
+                                                                right: 0
+
+                                                            }}>{item.AccessPackage}</Text>
+                                                        </TouchableOpacity>
+                                                    )
+                                                })
+                                            }
                                         </View>
                                     </View>
+                                    <Modal
+                                        transparent={true} // Makes background transparent
+                                        visible={isProfileLoaded}
+                                        onRequestClose={() => setIsProfileLoaded(false)} // Close on back button (Android)
+                                        animationType='slide'
+                                        presentationStyle='pageSheet'
+                                    >
+                                        <View style={modalstyle.modalBackground}>
+                                            <View style={modalstyle.modalContainer}>
+                                                <View style={modalstyle.modelCloseWrap}>
+                                                    <Text style={modalstyle.modelFilterHeading}>Contact Details</Text>
+
+                                                    <TouchableOpacity style={modalstyle.modelClose} onPress={(e) => {
+                                                        setIsProfileLoaded(false)
+                                                    }}>
+                                                        <Ionicons
+                                                            style={{
+                                                                height: 25,
+                                                                width: 25,
+                                                            }}
+                                                            name={"close-sharp"} size={25} color={Variables.Black} />
+                                                    </TouchableOpacity>
+                                                </View>
+                                                <ScrollView style={{ flex: 1 }}>
+                                                    <View style={{ marginBottom: 15 }}>
+                                                        {
+                                                            selectcontact?.FirstName && (
+                                                                <View style={{ borderBottomWidth: 1, borderBottomColor: Variables.TextFieldColor, marginBottom: 20 }}>
+                                                                    <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Name</Text>
+                                                                    <Text style={style.PartnerDetailValue}>{selectcontact?.FirstName} {selectcontact.LastName}</Text>
+                                                                </View>
+                                                            )
+                                                        }
+
+                                                        {
+                                                            selectcontact?.Company && (
+                                                                <View style={{ borderBottomWidth: 1, borderBottomColor: Variables.TextFieldColor, marginBottom: 20 }}>
+                                                                    <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Organization</Text>
+                                                                    <Text style={style.PartnerDetailValue}>{selectcontact?.Company}</Text>
+                                                                </View>
+                                                            )
+                                                        }
+
+                                                        {
+                                                            selectcontact?.JobTitle && (
+                                                                <View style={{ borderBottomWidth: 1, borderBottomColor: Variables.TextFieldColor, marginBottom: 20 }}>
+                                                                    <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Job Title</Text>
+                                                                    <Text style={style.PartnerDetailValue}>{selectcontact?.JobTitle}</Text>
+                                                                </View>
+                                                            )
+                                                        }
+
+                                                        {
+                                                            selectcontact?.Country && (
+                                                                <View style={{ borderBottomWidth: 1, borderBottomColor: Variables.TextFieldColor, marginBottom: 20 }}>
+                                                                    <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Country</Text>
+                                                                    <Text style={style.PartnerDetailValue}>{selectcontact?.Country}</Text>
+                                                                </View>
+                                                            )
+                                                        }
+
+                                                        {
+                                                            selectcontact?.BusinessNature && (
+                                                                <View style={{ borderBottomWidth: 1, borderBottomColor: Variables.TextFieldColor, marginBottom: 20 }}>
+                                                                    <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Nature of your business</Text>
+                                                                    <Text style={style.PartnerDetailValue}>{selectcontact?.BusinessNature?.replaceAll(",", "\n")}</Text>
+                                                                </View>
+                                                            )
+                                                        }
+
+                                                        {
+                                                            selectcontact?.InterestedIn && (
+                                                                <View style={{ borderBottomWidth: 1, borderBottomColor: Variables.TextFieldColor, marginBottom: 20 }}>
+                                                                    <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Interested in</Text>
+                                                                    <Text style={style.PartnerDetailValue}>{selectcontact?.InterestedIn?.replaceAll(",", "\n")}</Text>
+                                                                </View>
+                                                            )
+                                                        }
+
+                                                        {
+                                                            selectcontact?.AccessPackage && (
+                                                                <View>
+                                                                    <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Package</Text>
+                                                                    <Text style={[style.PartnerDetailValue, { marginBottom: 0 }]}>{selectcontact?.AccessPackage}</Text>
+                                                                </View>
+                                                            )
+                                                        }
+                                                    </View>
+                                                </ScrollView>
+
+                                                <View style={{ flexDirection: 'row', gap: 5, backgroundColor: Variables.White, paddingTop: 10, }}>
+                                                    <TouchableOpacity
+                                                        style={{ flex: 1, paddingRight: 5 }}
+                                                        onPress={(e) => {
+                                                            navigation.navigate("ChatMessage", { id: selectcontact?.RegisterFormID.toString() });
+                                                        }}
+                                                    >
+                                                        <Text style={{
+                                                            textAlign: "center",
+                                                            backgroundColor: loggedData?.event?.PrimaryColor,
+                                                            color: "white",
+                                                            borderRadius: 25,
+                                                            paddingVertical: 5,
+                                                        }}
+                                                        >Chat</Text>
+                                                    </TouchableOpacity>
+
+                                                    <TouchableOpacity
+                                                        style={{ flex: 1, paddingRight: 5 }}
+                                                        onPress={(e) => {
+                                                            navigation.navigate("AttendeesDetail", { id: selectcontact?.RegisterFormID.toString() })
+                                                        }}
+                                                    >
+                                                        <Text style={{
+                                                            textAlign: "center",
+                                                            backgroundColor: loggedData?.event?.PrimaryColor,
+                                                            color: "white",
+                                                            borderRadius: 25,
+                                                            paddingVertical: 5,
+                                                        }}
+                                                        >Profile</Text>
+                                                    </TouchableOpacity>
+
+                                                    <TouchableOpacity
+                                                        style={{ flex: 1, paddingLeft: 5 }}
+                                                        onPress={(e) => {
+                                                            Alert.alert(
+                                                                'Delete Contact!',
+                                                                'Are you sure you want to delete this contact?',
+                                                                [
+                                                                    {
+                                                                        text: 'Yes', onPress: () => {
+                                                                            DeleteContact(selectcontact?.RegisterFormID.toString()),
+                                                                                setIsProfileLoaded(false),
+                                                                                setSelectContact(new RegistrantViewModel())
+                                                                        },
+                                                                        style: 'destructive'
+                                                                    },
+                                                                    {
+                                                                        text: 'No', onPress: () => {
+
+                                                                        },
+                                                                        style: 'cancel'
+                                                                    },
+                                                                ],
+                                                                { cancelable: false }
+                                                            );
+                                                        }}
+                                                    >
+                                                        <Text style={{
+                                                            textAlign: "center",
+                                                            backgroundColor: Variables.DangerColor,
+                                                            color: "white",
+                                                            borderRadius: 25,
+                                                            paddingVertical: 5,
+                                                        }}>Delete</Text>
+                                                    </TouchableOpacity>
+                                                </View>
+                                            </View>
+                                        </View>
+                                    </Modal>
+
+
                                 </View>
-                            </View>
-                        </Modal>
-
-                        <FooterComponent userId={userId} activeEvent={ActiveEvent} />
-
-                        {
-                            !isLoaded && (
-                                <LoaderComponent />
-                            )
-                        }
-                    </View>
+                            </ScrollView>
+                            <FooterComponent activeTab={"Home"} />
+                        </View>
+                    )
                 )
             }
 

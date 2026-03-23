@@ -1,6 +1,6 @@
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { StackNavigationProp } from "@react-navigation/stack";
-import { Button, Image, Linking, Modal, ScrollView, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native"
+import { Button, Image, ImageBackground, Linking, Modal, ScrollView, StatusBar, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native"
 import { RootStackParamList } from "../AppNavigator";
 import FooterComponent from "../../components/FooterComponent";
 import style from "../../assets/styles/partners";
@@ -10,12 +10,15 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import HeaderComponent from "../../components/HeaderComponent";
 import axios from "axios";
 import Globals from "../../../modules/Globals";
-import LoaderComponent from "../../components/LoaderComponent";
-import { SessionDateAPIResponse, SessionViewModel, SpeakerPortalAPIResponse, SpeakerWebsiteAPIResponse } from "../../../sysmodels/SessionSpeaker";
 import { RoundImage } from "../../components/ImageComponent";
 import ActiveEventModel from "../../../sysmodels/activeEventModel";
 import SpeakerAPIViewModel from "../../../sysmodels/SpeakerModel";
 import { AgendaModel, SpeakerSessionsViewModel } from "../../../sysmodels/AgendaModel";
+import loginModel from "../../../sysmodels/loginModel";
+import genericStyle from "../../assets/styles/generic";
+import Variables from "../../../modules/Variables";
+import Ionicons from "react-native-vector-icons/Ionicons";
+import SpeakerDetailSkeleton from "./detailskeleton";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'SpeakersDetail'>;
 
@@ -26,28 +29,28 @@ export default function SpeakersDetail() {
     const route = useRoute();
     const { id } = route.params as { id: string };
 
+    const [loggedData, setLoggedinData] = useState<loginModel>();
+
     const [partner, setPartner] = useState<SpeakerAPIViewModel>();
 
     const [speakerSessions, setSpeakerSessions] = useState<Array<SpeakerSessionsViewModel>>();
 
     const [bookmarkSessions, setBookmarkSessions] = useState(Array<string>);
 
-    const [isLoaded, setIsLoaded] = useState(false);
+    const [loading, setLoading] = useState(true);
 
-    const [uniqueId, setUniqueId] = useState("");
+    const [isTop, setIsTop] = useState(true);
 
-    const [userId, setUserId] = useState("");
-
-    const [ActiveEvent, setActiveEvent] = useState<ActiveEventModel>();
-
-    const previousRoute = { name: "Speakers", params: {} };
+    const handleScroll = (event: { nativeEvent: { contentOffset: { y: any; }; }; }) => {
+        const offsetY = event.nativeEvent.contentOffset.y;
+        setIsTop(offsetY <= 30);
+    };
 
     useEffect(() => {
         const checkLoggedIn = async () => {
-            const loggedData = await Helpers.GetLoggedData();
+            const loggedData: loginModel = await Helpers.GetLoggedData();
             if (loggedData) {
-                setUniqueId(loggedData.uniqueId);
-                setUserId(loggedData.id);
+                setLoggedinData(loggedData);
             } else {
                 if (!navigation.isFocused()) return; // prevent loop
                 navigation.replace("Events"); // use replace instead of navigate
@@ -56,164 +59,190 @@ export default function SpeakersDetail() {
         checkLoggedIn();
     }, []);
 
-  useEffect(() => {
-        if (!uniqueId) return; // only run if eventId is set
-        axios.get(`${Globals.API_URL}Generic/Events?name=${Globals.App_Name}`)
-            .then((r: any) => {
-                const response: Array<ActiveEventModel> = r.data;
-                const find = response.find(f => f.UniqueId == uniqueId);
-
-                if (find) {
-                    setActiveEvent(find);
-                } else {
-                    if (navigation.isFocused()) {
-                        navigation.replace("Events");
-                    }
-                }
-            });
-    }, [uniqueId]);
-
     useEffect(() => {
-        if (id) {
+        if (loggedData) {
+            MyBookmarks();
             GetSpeakerDetail();
             SpeakerSessions();
         }
-    }, [id]);
-
-    useEffect(() => {
-        if (userId) {
-            MyBookmarks();
-        }
-    }, [userId]);
+    }, [loggedData]);
 
     function GetSpeakerDetail() {
         axios.get(`${Globals.Speakers_API_URL}website/GetSpeakerDetail?RegisterFormId=${id}`).then((r: any) => {
             const response: SpeakerAPIViewModel = r.data;
             setPartner(response);
-            setIsLoaded(true);
+            setLoading(false);
         })
     }
 
     function SpeakerSessions() {
-        axios.get(`${Globals.Speakers_API_URL}website/SpeakerSessions?RegisterFormId=${id}&EventId=${ActiveEvent?.EventId}`).then((r: any) => {
+        axios.get(`${Globals.Speakers_API_URL}website/SpeakerSessions?RegisterFormId=${id}&EventId=${loggedData?.event?.EventId}`).then((r: any) => {
             const response: Array<SpeakerSessionsViewModel> = r.data;
             setSpeakerSessions(response);
         })
     }
 
     function MyBookmarks() {
-        axios.get(`${Globals.API_URL}website/MySessions?userId=${userId}`).then((r: any) => {
+        axios.get(`${Globals.API_URL}website/MySessions?userId=${loggedData?.id}`).then((r: any) => {
             const response: Array<string> = r.data;
             setBookmarkSessions(response);
         })
     }
 
     function SessionBookmark(sessionid: string, Day: string) {
-        setIsLoaded(false);
-        axios.get(`${Globals.API_URL}website/SessionBookmark?userId=${userId}&sessionid=${sessionid}&sessionDay=${Day}`).then((r: any) => {
+        setLoading(true);
+        axios.get(`${Globals.API_URL}website/SessionBookmark?userId=${loggedData?.id}&sessionid=${sessionid}&sessionDay=${Day}`).then((r: any) => {
             const response: Array<boolean> = r.data;
-
             MyBookmarks();
-            setIsLoaded(true);
+            setLoading(false);
         })
     }
 
     return (
-        <View style={style.PageWrap}>
+        loading ? (
+            <SpeakerDetailSkeleton />
+        ) : (
+            <View style={genericStyle.screenWrapper}>
 
-            <HeaderComponent heading={"Speakers"} previousRoute={previousRoute} primaryColor={ActiveEvent?.PrimaryColor} />
+                <StatusBar barStyle="dark-content" backgroundColor={isTop ? "transparent" : Variables.White} translucent />
 
-      <View style={{ marginTop: 50, flex: 1 }}>
-            <ScrollView>
+                <ScrollView onScroll={handleScroll} contentContainerStyle={{ flexGrow: 1 }}>
+                    <View style={[genericStyle.screenHeader, { paddingTop: 0 }]}>
 
-                <View style={[style.PartnerDetailContentWrap]}>
+                        <ImageBackground
+                            source={{ uri: loggedData?.event.DetailPageBackground }}
+                            style={{
+                                width: "100%",
+                                justifyContent: "center",
+                            }}
+                            resizeMode="cover"
+                        >
 
-                    {
-                        RoundImage(partner?.Image, `${partner?.FirstName} ${partner?.LastName}`)
-                    }
+                            <View style={{
+                                flexDirection: "row",
+                                gap: 10,
+                                alignItems: "center",
+                                position: "relative",
+                                top: 55,
+                                left: 15
+                            }}>
+                                <View style={{
+                                    backgroundColor: Variables.White,
+                                    borderRadius: 50,
+                                    padding: 5,
+                                    borderColor: "#00000010",
+                                    borderWidth: 2,
+                                    display: "flex",
+                                    alignItems: "center"
+                                }}>
+                                    <TouchableOpacity onPress={(e) => {
+                                        navigation.goBack();
+                                    }}>
+                                        <Ionicons
+                                            style={{
+                                                height: 25,
+                                                width: 25,
+                                            }}
+                                            name={"arrow-back-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                    </TouchableOpacity>
+                                </View>
 
-                    <Text style={style.PartnerDetailHeading}>{partner?.FirstName} {partner?.LastName}</Text>
-                    <Text style={style.PartnerDetailSubHeading}>{partner?.Designation}</Text>
-                    <Text style={style.PartnerDetailSubHeading}>{partner?.Company}</Text>
-
-                    {
-                        partner?.Profile && (
-                            <View>
-                                <Text style={[style.PartnerDetailLabel, { color: ActiveEvent?.PrimaryColor }]}>Profile</Text>
-                                <Text style={style.PartnerDetailValue}>{partner?.Profile}</Text>
+                                {/* <Text style={{ color: Variables.White, fontSize: Variables.PrimaryTextSize }}>Speakers</Text> */}
                             </View>
-                        )
-                    }
-                </View>
 
-                {
-                    speakerSessions?.map((p: any, index: number) => {
-                        var date: SpeakerSessionsViewModel = p;
-                        return (
-                            <View style={style.partnerCategoryWrap} key={index}>
-                                <Text style={[style.partnerCategoryText, { backgroundColor: ActiveEvent?.PrimaryColor }]}>{date.Day}</Text>
 
+                            <View style={{ paddingHorizontal: 15, marginTop: 60, marginBottom: 30 }}>
                                 {
-                                    date.Items.map((p: any, index: number) => {
-                                        var item: AgendaModel = p;
-                                        var findBookmark = bookmarkSessions.find((f => f == item.ItemID.toString()));
+                                    RoundImage(partner?.Image, `${partner?.FirstName} ${partner?.LastName}`)
+                                }
+                                <Text style={[style.PartnerDetailHeading, {color: loggedData?.event.DetailPageHeadingColor}]}>{partner?.FirstName} {partner?.LastName}</Text>
+                                <Text style={[style.PartnerDetailSubHeading, { color: loggedData?.event.DetailPageSubHeadingColor }]}>{partner?.Designation} - {partner?.Company}</Text>
+                            </View>
+                        </ImageBackground>
 
-                                        return (
-                                            <TouchableOpacity key={`session-${index}`} onPress={(e) => navigation.replace("AgendaDetail", { id: item.ItemID.toString() })}>
-                                                <View style={style.AgendaContentWrap}>
-                                                    <Text style={[style.AgendaContentTime, { color: ActiveEvent?.PrimaryColor }]}>{item.StartTime} - {item.EndTime}</Text>
-                                                    <Text style={style.AgendaContentName}>{item.SessionName}</Text>
-                                                    {
-                                                        item.SessionType && (
-                                                            <Text style={style.AgendaContentName}>Session Type: {item.SessionType}</Text>
-                                                        )
-                                                    }
-
-                                                    {
-                                                        item.Track && (
-                                                            <Text style={style.AgendaContentName}>Track: {item.Track}</Text>
-                                                        )
-                                                    }
-
-                                                    {
-                                                        item.Room && (
-                                                            <Text style={style.AgendaContentName}>Room: {item.Room}</Text>
-                                                        )
-                                                    }
-
-                                                    <TouchableOpacity style={style.shortBookmarkWrap} key={index} onPress={() => {
-                                                        SessionBookmark(item.ItemID.toString(), date.DayId);
-                                                    }}>
-                                                        {
-                                                            findBookmark ? (
-                                                                <Image source={require("../../assets/imgs/icons/short-bookmark-active.png")} />
-                                                            ) : (
-                                                                <Image source={require("../../assets/imgs/icons/short-bookmark.png")} />
-                                                            )
-                                                        }
-                                                    </TouchableOpacity>
-                                                </View>
-                                            </TouchableOpacity>
-                                        )
-                                    })
+                        <View style={style.PageWrap}>
+                            <View style={{ paddingHorizontal: 15 }}>
+                                {
+                                    partner?.Profile && (
+                                        <View style={{ marginBottom: 20 }}>
+                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Profile</Text>
+                                            <Text style={style.PartnerDetailValue}>{partner?.Profile}</Text>
+                                        </View>
+                                    )
                                 }
 
+                                {
+                                    speakerSessions && speakerSessions?.length > 0 && (
+                                        <View>
+                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Sessions</Text>
+                                            {
+                                                speakerSessions?.map((p: any, index: number) => {
+                                                    var date: SpeakerSessionsViewModel = p;
+                                                    return (
+                                                        <View style={style.partnerCategoryWrap} key={index}>
+                                                            <Text style={[style.partnerCategoryText]}>{date.Day}</Text>
+
+                                                            {
+                                                                date.Items.map((p: any, index: number) => {
+                                                                    var item: AgendaModel = p;
+                                                                    var findBookmark = bookmarkSessions.find((f => f == item.ItemID.toString()));
+
+                                                                    return (
+                                                                        <TouchableOpacity key={`session-${index}`} onPress={(e) => navigation.navigate("AgendaDetail", { id: item.ItemID.toString() })}>
+                                                                            <View style={style.AgendaContentWrap}>
+                                                                                <View>
+                                                                                    <Text style={[style.AgendaContentTime]}>{Helpers.agendaTimeFormat(item.StartTime)}</Text>
+                                                                                    <Text style={[style.AgendaContentTime]}>{Helpers.agendaTimeFormat(item.EndTime)}</Text>
+                                                                                </View>
+                                                                                <View style={{ flex: 1, borderLeftWidth: 1, borderColor: Variables.TextFieldColor, paddingLeft: 15 }}>
+                                                                                    {
+                                                                                        item.SessionType && (
+                                                                                            <Text
+                                                                                                numberOfLines={1}
+                                                                                                ellipsizeMode="tail"
+                                                                                                style={[style.AgendaContentType, { width: "100%" }]}>{item.SessionType}</Text>
+                                                                                        )
+                                                                                    }
+
+                                                                                    {
+                                                                                        item.SessionName && (
+                                                                                            <Text style={[style.AgendaContentName, { color: loggedData?.event.PrimaryColor }]}>{item.SessionName}</Text>
+                                                                                        )
+                                                                                    }
+                                                                                </View>
+                                                                                <TouchableOpacity style={[style.shortBookmarkWrap]} key={index} onPress={() => {
+                                                                                    SessionBookmark(item.ItemID.toString(), date.DayId);
+                                                                                }}>
+                                                                                    <Ionicons
+                                                                                        style={{
+                                                                                            height: 20,
+                                                                                            width: 20,
+                                                                                        }}
+                                                                                        name={`bookmark-${findBookmark ? "sharp" : "outline"}`} size={20} color={loggedData?.event.PrimaryColor} />
+                                                                                </TouchableOpacity>
+                                                                            </View>
+                                                                        </TouchableOpacity>
+                                                                    )
+                                                                })
+                                                            }
+
+                                                        </View>
+                                                    )
+                                                })
+                                            }
+                                        </View>
+                                    )
+                                }
+
+
+
                             </View>
-                        )
-                    })
-                }
 
-            </ScrollView>
-
+                        </View>
+                    </View>
+                </ScrollView>
+                <FooterComponent activeTab={"Home"} />
             </View>
-
-            <FooterComponent userId={userId} activeEvent={ActiveEvent} />
-
-            {
-                !isLoaded && (
-                    <LoaderComponent />
-                )
-            }
-        </View>
+        )
     )
 }

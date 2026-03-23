@@ -1,10 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Globals from "./Globals";
 import axios from "axios";
-import messaging from '@react-native-firebase/messaging';
 
 export default class Helpers {
-
     static GetLoggedData = async () => {
         try {
             const value = await AsyncStorage.getItem(Globals.COOKIE_ID);
@@ -30,6 +28,52 @@ export default class Helpers {
         }
         return null;
     };
+
+    static cleanHTML = (rawHTML: string): string => {
+        if (!rawHTML) return '';
+
+        let cleaned = rawHTML;
+
+        // Remove Word/Outlook tags and empty spans/divs
+        cleaned = cleaned.replace(/<o:p[^>]*>.*?<\/o:p>/gi, '');
+        cleaned = cleaned.replace(/<font[^>]*>/gi, '').replace(/<\/font>/gi, '');
+        cleaned = cleaned.replace(/<span[^>]*>/gi, '').replace(/<\/span>/gi, '');
+        cleaned = cleaned.replace(/<div[^>]*>/gi, '<p>').replace(/<\/div>/gi, '</p>');
+
+        // Remove classes/styles
+        cleaned = cleaned.replace(/ class="[^"]*"/gi, '');
+        cleaned = cleaned.replace(/ style="[^"]*"/gi, '');
+
+        // Replace &nbsp; with space
+        cleaned = cleaned.replace(/&nbsp;/gi, ' ');
+
+        // Remove empty paragraphs
+        cleaned = cleaned.replace(/<p>\s*<\/p>/gi, '');
+        cleaned = cleaned.replace(/<p>(\s*<p>\s*<\/p>\s*)+<\/p>/gi, '');
+
+        // Remove empty list items
+        cleaned = cleaned.replace(/<li[^>]*>\s*<\/li>/gi, '');
+
+        cleaned = cleaned.replace(/<p><\/p>/gi, '');
+        cleaned = cleaned.replace(/<li><\/li>/gi, '');
+        cleaned = cleaned.replace(/<ul><\/ul>/gi, '');
+
+        // Remove normal empty <p>
+        cleaned = cleaned.replace(/<p>\s*<\/p>/gi, '');
+
+        // Remove nested empty <p>
+        cleaned = cleaned.replace(/<p>(\s*<p>\s*<\/p>\s*)+<\/p>/gi, '');
+        cleaned = cleaned.replace(/<p><p><\/p><\/p>/gi, '');
+
+        // Convert all <p> and </p> to <span>
+        cleaned = cleaned.replace(/<p[^>]*>/gi, '<span>');
+        cleaned = cleaned.replace(/<\/p>/gi, '</span>');
+
+        // Trim extra spaces
+        cleaned = cleaned.trim();
+
+        return cleaned;
+    }
 
     static ConvertStringToDate = (d: string): Date => {
         // Assuming response.StartTime is like "4/2/2025, 11:48:59 AM"
@@ -59,6 +103,95 @@ export default class Helpers {
         return date;
     }
 
+    static agendaTimeFormat = (time: string): string => {
+        const [hours, minutes] = time.split(":");
+        const h = Number(hours);
+
+        const ampm = h >= 12 ? "pm" : "am";
+        const formattedHour = h % 12 || 12;
+
+        return `${formattedHour}:${minutes} ${ampm}`;
+    }
+
+    static dateFormat = (dateStr: string): string => {
+        const date = new Date(dateStr);
+        return date.toLocaleDateString("en-GB", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+        });
+    }
+
+    // static fullDateTimeFormat = (dateStr: Date | string): string => {
+    //     const date = new Date(dateStr); // auto converts UTC to device local
+
+    //     const dateOptions: Intl.DateTimeFormatOptions = {
+    //         day: "2-digit",
+    //         month: "short",
+    //         year: "numeric",
+    //     };
+
+    //     const timeOptions: Intl.DateTimeFormatOptions = {
+    //         hour: "2-digit",
+    //         minute: "2-digit",
+    //         hour12: true,
+    //     };
+
+    //     const formattedDate = date.toLocaleDateString("en-GB", dateOptions);
+    //     const formattedTime = date.toLocaleTimeString([], timeOptions).toLowerCase();
+
+    //     return `${formattedDate}, ${formattedTime}`;
+    // };
+
+    static fullDateTimeFormat = (dateStr: Date | string): string => {
+    const date = new Date(dateStr); // auto converts UTC to device local
+    const now = new Date();
+
+    // Remove time part for accurate day comparison
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const target = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+
+    const diffInMs = today.getTime() - target.getTime();
+    const diffInDays = Math.floor(diffInMs / (1000 * 60 * 60 * 24));
+
+    const timeOptions: Intl.DateTimeFormatOptions = {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+    };
+
+    const formattedTime = date
+        .toLocaleTimeString([], timeOptions)
+        .toLowerCase();
+
+    // Today
+    if (diffInDays === 0) {
+        return `${formattedTime}`;
+    }
+
+    // Yesterday
+    if (diffInDays === 1) {
+        return `Yesterday, ${formattedTime}`;
+    }
+
+    // 2–4 days ago → show day name
+    if (diffInDays >= 2 && diffInDays <= 4) {
+        const dayName = date.toLocaleDateString("en-GB", { weekday: "long" });
+        return `${dayName}, ${formattedTime}`;
+    }
+
+    // Default format
+    const dateOptions: Intl.DateTimeFormatOptions = {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+    };
+
+    const formattedDate = date.toLocaleDateString("en-GB", dateOptions);
+
+    return `${formattedDate}, ${formattedTime}`;
+};
+    
     static formatTime = (d: string): string => {
         if (d.includes("T")) {
             const date = new Date(d);
@@ -83,10 +216,10 @@ export default class Helpers {
             var formattedTime = "";
             if (timeParts[2].includes("AM") || timeParts[2].includes("PM")) {
                 var ampm = "";
-                if(timeParts[2].includes("AM")){
+                if (timeParts[2].includes("AM")) {
                     ampm = "AM";
                 }
-                if(timeParts[2].includes("PM")){
+                if (timeParts[2].includes("PM")) {
                     ampm = "PM";
                 }
                 formattedTime = `${timeParts[0]}:${timeParts[1]} ${ampm}`;

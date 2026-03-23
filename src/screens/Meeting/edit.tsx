@@ -1,6 +1,6 @@
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { StackNavigationProp } from "@react-navigation/stack";
-import { Alert, Button, Image, Linking, Modal, ScrollView, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native"
+import { ActivityIndicator, Alert, Button, Image, ImageBackground, Keyboard, KeyboardAvoidingView, Linking, Modal, Platform, ScrollView, StatusBar, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from "react-native"
 import { RootStackParamList } from "../AppNavigator";
 import FooterComponent from "../../components/FooterComponent";
 import style from "../../assets/styles/meeting";
@@ -10,13 +10,18 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import HeaderComponent from "../../components/HeaderComponent";
 import axios from "axios";
 import Globals from "../../../modules/Globals";
-import LoaderComponent from "../../components/LoaderComponent";
 import { MeetingViewModel } from "../../../sysmodels/MeetingModel";
 import GenericModel, { GenericDataModel } from "../../../sysmodels/GenericModel";
 import modalstyle from "../../assets/styles/modal";
 import DatePicker from 'react-native-date-picker'
 import ActiveEventModel from "../../../sysmodels/activeEventModel";
 import { AgendaDaysModel, AgendaFiltersModel } from "../../../sysmodels/AgendaModel";
+import genericStyle from "../../assets/styles/generic";
+import * as RNLocalize from "react-native-localize";
+import loginModel from "../../../sysmodels/loginModel";
+import AttendeesListSkeleton from "../Attendees/listskeleton";
+import Variables from "../../../modules/Variables";
+import Ionicons from "react-native-vector-icons/Ionicons";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'EditMeeting'>;
 
@@ -24,17 +29,22 @@ export default function EditMeeting() {
 
     const navigation = useNavigation<NavigationProp>();
 
-    const [isLoaded, setIsLoaded] = useState(false);
-
     const route = useRoute();
     const { id } = route.params as { id: string };
 
+
+    const deviceTimeZone = RNLocalize.getTimeZone();
+
+    const [loggedData, setLoggedinData] = useState<loginModel>();
+
+    const [loading, setLoading] = useState(true);
+    const [btnLoading, setBtnLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState(false);
+
 
     const [partner, setPartner] = useState<MeetingViewModel>();
 
     const [filterDay, setFilterDay] = useState("");
-    const [filterDayModalVisible, setFilterDayModalVisible] = useState(false);
 
     const [startDateTime, setStartDateTime] = useState(new Date());
     const [startDateTimeOpen, setStartDateTimeOpen] = useState(false);
@@ -51,20 +61,18 @@ export default function EditMeeting() {
 
     const [agendaFilters, setAgendaFiltersData] = useState<AgendaFiltersModel>();
 
-    const [uniqueId, setUniqueId] = useState("");
+    const [isTop, setIsTop] = useState(true);
 
-    const [userId, setUserId] = useState("");
-
-    const [ActiveEvent, setActiveEvent] = useState<ActiveEventModel>();
-
-    const previousRoute = { name: "MeetingDetail", params: { id: id } };
+    const handleScroll = (event: { nativeEvent: { contentOffset: { y: any; }; }; }) => {
+        const offsetY = event.nativeEvent.contentOffset.y;
+        setIsTop(offsetY <= 30);
+    };
 
     useEffect(() => {
         const checkLoggedIn = async () => {
-            const loggedData = await Helpers.GetLoggedData();
+            const loggedData: loginModel = await Helpers.GetLoggedData();
             if (loggedData) {
-                setUniqueId(loggedData.uniqueId);
-                setUserId(loggedData.id);
+                setLoggedinData(loggedData);
             } else {
                 if (!navigation.isFocused()) return; // prevent loop
                 navigation.replace("Events"); // use replace instead of navigate
@@ -73,224 +81,286 @@ export default function EditMeeting() {
         checkLoggedIn();
     }, []);
 
-    useEffect(() => {
-        if (!uniqueId) return; // only run if eventId is set
-        axios.get(`${Globals.API_URL}Generic/Events?name=${Globals.App_Name}`)
-            .then((r: any) => {
-                const response: Array<ActiveEventModel> = r.data;
-                const find = response.find(f => f.UniqueId == uniqueId);
-
-                if (find) {
-                    setActiveEvent(find);
-                } else {
-                    if (navigation.isFocused()) {
-                        navigation.replace("Events");
-                    }
-                }
+     const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
+    
+        useEffect(() => {
+            const showSubscription = Keyboard.addListener('keyboardDidShow', () => {
+                setIsKeyboardOpen(true);
             });
-    }, [uniqueId]);
+            const hideSubscription = Keyboard.addListener('keyboardDidHide', () => {
+                setIsKeyboardOpen(false);
+            });
+    
+            return () => {
+                showSubscription.remove();
+                hideSubscription.remove();
+            };
+        }, []);
 
     useEffect(() => {
-        if (ActiveEvent) {
-            axios.get(`${Globals.Speakers_API_URL}website/AgendaFilters?EventId=${ActiveEvent?.EventId}`).then((r: any) => {
-                const response: AgendaFiltersModel = r.data;
-                setAgendaFiltersData(response);
-                setFilterDay(response.Days[0]?.ItemID.toString());
-            })
+        if (loggedData) {
+            GetAgendaFilters();
+            GetMeetingDetails();
         }
-    }, [ActiveEvent]);
+    }, [loggedData]);
 
-    useEffect(() => {
-        if (id) {
-            axios.get(`${Globals.API_URL}Meeting/MeetingDetail?id=${id}`).then((r: any) => {
-                var response: MeetingViewModel = r.data;
-                if (response.StartTime.includes(",")) {
-                    var StartTime = Helpers.ConvertStringToDate(response.StartTime);
-                    var EndTime = Helpers.ConvertStringToDate(response.EndTime);
+    function GetAgendaFilters() {
+        axios.get(`${Globals.Speakers_API_URL}website/AgendaFilters?EventId=${loggedData?.event?.EventId}`).then((r: any) => {
+            const response: AgendaFiltersModel = r.data;
+            setAgendaFiltersData(response);
+            setFilterDay(response.Days[0]?.ItemID.toString());
+        })
+    }
 
-                    setStartDateTime(StartTime);
-                    setEndDateTime(EndTime);
-                }
-                else {
-                    setStartDateTime(new Date(response.StartTime));
-                    setEndDateTime(new Date(response.EndTime));
-                }
+    function GetMeetingDetails() {
+        axios.get(`${Globals.API_URL}Meeting/MeetingDetail?id=${id}`).then((r: any) => {
+            var response: MeetingViewModel = r.data;
+            if (response.StartTime.includes(",")) {
+                var StartTime = Helpers.ConvertStringToDate(response.StartTime);
+                var EndTime = Helpers.ConvertStringToDate(response.EndTime);
 
-                setFilterDay(response.Date);
-                // setStartDateTime(new Date(response.StartTime));
-                // setEndDateTime(new Date(response.EndTime));
-                setTitle(response.Title);
-                setLocation(response.Location);
-                setDescription(response.Description);
+                setStartDateTime(StartTime);
+                setEndDateTime(EndTime);
+            }
+            else {
+                setStartDateTime(new Date(response.StartTime));
+                setEndDateTime(new Date(response.EndTime));
+            }
 
-                setPartner(response);
-                setIsLoaded(true);
-            })
-        }
-    }, [id]);
+            setFilterDay(response.Date);
+            // setStartDateTime(new Date(response.StartTime));
+            // setEndDateTime(new Date(response.EndTime));
+            setTitle(response.Title);
+            setLocation(response.Location);
+            setDescription(response.Description);
+
+            setPartner(response);
+            setLoading(false);
+        })
+    }
+
 
     function submitForm() {
+        setBtnLoading(true);
         setErrorMessage(false);
         if (filterDay && startDateTime && endtDateTime && title && location && description) {
 
             axios.post(`${Globals.API_URL}Meeting/UpdateMeeting?id=${id}`,
                 {
                     Date: filterDay,
-                    StartTime: startDateTime.toLocaleString(),
-                    EndTime: endtDateTime.toLocaleString(),
+                    StartTime: startDateTime,
+                    EndTime: endtDateTime,
+                    TimeZoneId: deviceTimeZone,
                     Title: title,
                     Location: location,
                     Description: description,
                 }
             ).then((r: any) => {
-                navigation.replace(previousRoute.name, previousRoute.params);
+                navigation.goBack();
             })
         }
         else {
+            setBtnLoading(false);
             setErrorMessage(true);
         }
     }
 
     return (
-        <View style={style.PageWrap}>
-            <HeaderComponent heading={"Meeting"} previousRoute={previousRoute} primaryColor={ActiveEvent?.PrimaryColor} />
+        loading ? (
+            <AttendeesListSkeleton />
+        ) : (
+            <View style={genericStyle.screenWrapper}>
 
-            <View style={{ marginTop: 50, flex: 1 }}>
-                <ScrollView>
-                    <View style={[style.MeetingWrap]}>
+                <StatusBar barStyle="light-content" backgroundColor={isTop ? "transparent" : Variables.Black} translucent />
 
-                        <Text style={style.label}>Date *</Text>
-                        <TouchableOpacity style={style.filterField} onPress={() => setFilterDayModalVisible(true)}>
-                            <Text style={style.filterFieldText}>{agendaFilters?.Days.find((f => f.ItemID.toString() == filterDay))?.Name}</Text>
-                        </TouchableOpacity>
+                <KeyboardAvoidingView
+                    behavior={Platform.OS === "ios" ? "padding" : isKeyboardOpen? "padding": undefined}
+                >
+                    <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+                        <ScrollView
+                            onScroll={handleScroll}
+                            contentContainerStyle={{ flexGrow: 1 }}
+                            keyboardShouldPersistTaps="handled"
+                        >
+                            <View style={[genericStyle.screenHeader, { paddingTop: 0 }]}>
 
-                        <View style={style.TimeFlex}>
-                            <View style={[style.TimeWrap, { paddingRight: 5 }]}>
-                                <Text style={style.label}>Start Time *</Text>
-                                <TouchableOpacity style={style.filterField} onPress={() =>
-                                    setStartDateTimeOpen(true)
-                                }>
-                                    <Text style={style.filterFieldText}>{Helpers.formatTime(startDateTime.toLocaleString())}</Text>
-                                </TouchableOpacity>
-
-                                <DatePicker
-                                    modal
-                                    open={startDateTimeOpen}
-                                    mode="time"
-                                    date={startDateTime}
-                                    onConfirm={(date) => {
-                                        setStartDateTimeOpen(false)
-                                        setStartDateTime(date)
+                                <ImageBackground
+                                    source={{ uri: loggedData?.event.PageShortBackground }}
+                                    style={{
+                                        width: "100%",
+                                        justifyContent: "center",
                                     }}
-                                    onCancel={() => {
-                                        setStartDateTimeOpen(false)
-                                    }}
-                                />
-                            </View>
+                                    resizeMode="cover"
+                                >
 
-                            <View style={[style.TimeWrap, { paddingLeft: 5 }]}>
-                                <Text style={style.label}>End Time *</Text>
-                                <TouchableOpacity style={style.filterField} onPress={() =>
-                                    setEndDateTimeOpen(true)
-                                }>
-                                    <Text style={style.filterFieldText}>{Helpers.formatTime(endtDateTime.toLocaleString())}</Text>
-                                </TouchableOpacity>
-
-                                <DatePicker
-                                    modal
-                                    open={endDateTimeOpen}
-                                    mode="time"
-                                    date={endtDateTime}
-                                    onConfirm={(date) => {
-                                        setEndDateTimeOpen(false)
-                                        setEndDateTime(date)
-                                    }}
-                                    onCancel={() => {
-                                        setEndDateTimeOpen(false)
-                                    }}
-                                />
-                            </View>
-                        </View>
-
-                        <Text style={style.label}>Meeting Agenda *</Text>
-                        <TextInput
-                            value={title}
-                            onChangeText={setTitle}
-                            style={style.filterField}
-                            placeholder="What do you want to talk about?"
-                        />
-
-                        <Text style={style.label}>Location *</Text>
-                        <TextInput
-                            value={location}
-                            onChangeText={setLocation}
-                            style={style.filterField}
-                            placeholder="Add location"
-                        />
-
-                        <Text style={style.label}>Description *</Text>
-                        <TextInput
-                            value={description}
-                            onChangeText={setDescription}
-                            style={[style.filterField, { height: 100, textAlignVertical: 'top' }]}
-                            placeholder="Add description"
-                            multiline={true}
-                            numberOfLines={4}
-                        />
-                        {
-                            errorMessage && (
-                                <Text style={style.errorMessage}>Please fill all fields.</Text>
-                            )
-                        }
-
-                        <TouchableOpacity onPress={() => { submitForm() }}>
-                            <Text style={[style.meetingButton, { backgroundColor: ActiveEvent?.PrimaryColor }]}>Update</Text>
-                        </TouchableOpacity>
-
-                    </View>
-                </ScrollView>
-            </View>
-            <FooterComponent userId={userId} activeEvent={ActiveEvent} />
-
-            {
-                !isLoaded && (
-                    <LoaderComponent />
-                )
-            }
-
-            {/* Filter Day Popup Modal */}
-            <Modal
-                animationType="fade" // Options: "slide", "fade", "none"
-                transparent={true} // Makes background transparent
-                visible={filterDayModalVisible}
-                onRequestClose={() => setFilterDayModalVisible(false)} // Close on back button (Android)
-            >
-                <TouchableWithoutFeedback onPress={() => setFilterDayModalVisible(false)}>
-                    <View style={modalstyle.modalBackground}>
-                        <View style={modalstyle.modalContainer}>
-                            <View style={style.agendaFilterWrap}>
-
-                                <Text style={{ fontWeight: "600", fontSize: 18, marginBottom: 5 }}>Select Day:</Text>
-
-                                {
-                                    agendaFilters?.Days.map((d: any, index: number) => {
-                                        var item: AgendaDaysModel = d;
-                                        return (
-                                            <TouchableOpacity key={index} onPress={() => {
-                                                setFilterDay(item.ItemID.toString());
-                                                setFilterDayModalVisible(false);
+                                    <View style={{
+                                        flexDirection: "row",
+                                        gap: 10,
+                                        alignItems: "center",
+                                        position: "relative",
+                                        top: 55,
+                                        left: 15
+                                    }}>
+                                        <View style={{
+                                            backgroundColor: Variables.White,
+                                            borderRadius: 50,
+                                            padding: 5,
+                                            borderColor: "#00000010",
+                                            borderWidth: 2,
+                                            display: "flex",
+                                            alignItems: "center"
+                                        }}>
+                                            <TouchableOpacity onPress={(e) => {
+                                                navigation.goBack();
                                             }}>
-                                                <Text style={style.agendaFilterItemWrap}>{item.Name}</Text>
+                                                <Ionicons
+                                                    style={{
+                                                        height: 25,
+                                                        width: 25,
+                                                    }}
+                                                    name={"arrow-back-outline"} size={25} color={loggedData?.event.PrimaryColor} />
                                             </TouchableOpacity>
-                                        )
-                                    })
-                                }
+                                        </View>
 
+                                        <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>Meeting Request</Text>
+                                    </View>
+
+                                    <View style={{ paddingHorizontal: 15 }}>
+                                        <View style={{
+                                            marginTop: 90,
+                                        }}></View>
+                                    </View>
+
+                                </ImageBackground>
+
+                                <View style={style.PageWrap}>
+
+                                    <View style={[style.MeetingWrap]}>
+
+                                        <Text style={style.label}>Date *</Text>
+                                        <View style={{ marginBottom: 20 }}>
+                                            <ScrollView
+                                                horizontal
+                                                showsHorizontalScrollIndicator={false}
+                                                contentContainerStyle={{ alignSelf: "flex-start" }}
+                                            >
+                                                {
+                                                    agendaFilters?.Days.map((d: AgendaDaysModel, index: number) => {
+                                                        return (
+
+                                                            <TouchableOpacity key={index} style={{ marginRight: 5 }}
+                                                                onPress={(e) => {
+                                                                    setFilterDay(d.ItemID.toString());
+                                                                }}
+                                                            >
+                                                                <Text style={[genericStyle.tab, { backgroundColor: filterDay == d.ItemID.toString() ? loggedData?.event.PrimaryColor : loggedData?.event.PrimaryColorOpacity }]}>{d.Name}</Text>
+                                                            </TouchableOpacity>
+                                                        )
+                                                    })
+                                                }
+                                            </ScrollView>
+                                        </View>
+
+                                        <View style={style.TimeFlex}>
+                                            <View style={[style.TimeWrap, { paddingRight: 5 }]}>
+                                                <Text style={style.label}>Start Time *</Text>
+                                                <TouchableOpacity onPress={() =>
+                                                    setStartDateTimeOpen(true)
+                                                }>
+                                                    <Text style={[style.filterField, { paddingVertical: 7 }]}>{Helpers.formatTime(startDateTime.toLocaleString())}</Text>
+                                                </TouchableOpacity>
+
+                                                <DatePicker
+                                                    modal
+                                                    open={startDateTimeOpen}
+                                                    mode="time"
+                                                    date={startDateTime}
+                                                    onConfirm={(date) => {
+                                                        setStartDateTimeOpen(false)
+                                                        setStartDateTime(date)
+                                                    }}
+                                                    onCancel={() => {
+                                                        setStartDateTimeOpen(false)
+                                                    }}
+                                                />
+                                            </View>
+
+                                            <View style={[style.TimeWrap, { paddingLeft: 5 }]}>
+                                                <Text style={style.label}>End Time *</Text>
+                                                <TouchableOpacity onPress={() =>
+                                                    setEndDateTimeOpen(true)
+                                                }>
+                                                    <Text style={[style.filterField, { paddingVertical: 7 }]}>{Helpers.formatTime(endtDateTime.toLocaleString())}</Text>
+                                                </TouchableOpacity>
+
+                                                <DatePicker
+                                                    modal
+                                                    open={endDateTimeOpen}
+                                                    mode="time"
+                                                    date={endtDateTime}
+                                                    onConfirm={(date) => {
+                                                        setEndDateTimeOpen(false)
+                                                        setEndDateTime(date)
+                                                    }}
+                                                    onCancel={() => {
+                                                        setEndDateTimeOpen(false)
+                                                    }}
+                                                />
+                                            </View>
+                                        </View>
+
+                                        <Text style={style.label}>Meeting Agenda *</Text>
+                                        <TextInput
+                                            value={title}
+                                            onChangeText={setTitle}
+                                            style={style.filterField}
+                                            placeholder="What do you want to talk about?"
+                                            placeholderTextColor={Variables.PlaceHolderColor}
+                                        />
+
+                                        <Text style={style.label}>Location *</Text>
+                                        <TextInput
+                                            value={location}
+                                            onChangeText={setLocation}
+                                            style={style.filterField}
+                                            placeholder="Add location"
+                                            placeholderTextColor={Variables.PlaceHolderColor}
+                                        />
+
+                                        <Text style={style.label}>Description *</Text>
+                                        <TextInput
+                                            value={description}
+                                            onChangeText={setDescription}
+                                            style={[style.filterField, { height: 100, textAlignVertical: 'top' }]}
+                                            placeholder="Add description"
+                                            placeholderTextColor={Variables.PlaceHolderColor}
+                                            multiline={true}
+                                            numberOfLines={4}
+                                        />
+                                        {
+                                            errorMessage && (
+                                                <Text style={style.errorMessage}>Please fill all fields.</Text>
+                                            )
+                                        }
+
+
+                                        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center" }}>
+                                            <TouchableOpacity onPress={() => { submitForm() }}
+                                                disabled={btnLoading}
+                                                style={[style.meetingButton, { backgroundColor: loggedData?.event?.PrimaryColor, opacity: loading ? 0.7 : 1 }]}
+                                            >
+                                                {btnLoading ? <ActivityIndicator color={Variables.White} /> : <Text style={{ color: Variables.White, textAlign: "center" }}>Update Meeting</Text>}
+                                            </TouchableOpacity>
+                                        </View>
+
+                                    </View>
+                                </View>
                             </View>
-                        </View>
-                    </View>
-                </TouchableWithoutFeedback>
-            </Modal>
-        </View>
+                        </ScrollView>
+                    </TouchableWithoutFeedback>
+                </KeyboardAvoidingView>
+                <FooterComponent activeTab={"Home"} hideItems={true} />
+            </View>
+        )
     )
 }

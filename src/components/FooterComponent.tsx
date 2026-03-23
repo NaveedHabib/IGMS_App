@@ -1,6 +1,6 @@
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { StackNavigationProp } from "@react-navigation/stack";
-import { Button, Image, SafeAreaView, Text, TouchableOpacity, View } from "react-native"
+import { Button, Image, Text, TouchableOpacity, View } from "react-native"
 import styles from "../assets/styles/footer";
 import { RootStackParamList } from "../screens/AppNavigator";
 import messaging from '@react-native-firebase/messaging';
@@ -11,104 +11,201 @@ import Globals from "../../modules/Globals";
 import Helpers from "../../modules/Helpers";
 import React from "react";
 import ActiveEventModel, { EventItemModel } from "../../sysmodels/activeEventModel";
+import loginModel from "../../sysmodels/loginModel";
+import Variables from "../../modules/Variables";
+import Ionicons from 'react-native-vector-icons/Ionicons';
+import genericStyle from "../assets/styles/generic";
+import { useSelector } from 'react-redux';
+import { SafeAreaView } from "react-native-safe-area-context";
 
 type FooterProps = {
-    userId: string;
-    activeEvent?: ActiveEventModel;
+    activeTab?: string;
+    hideItems?: boolean;
 };
 
-export default function FooterComponent({ userId, activeEvent }: FooterProps) {
+export default function FooterComponent({ activeTab, hideItems = false }: FooterProps) {
     type NavigationProp = StackNavigationProp<RootStackParamList, "Dashboard">;
 
     const navigation = useNavigation<NavigationProp>();
 
-    const [notificationCount, setNotificationCount] = useState(0);
+    const unseenCount = useSelector(
+        (state: any) => state.notification.unseenCount
+    );
+
+    const unseenChatCount = useSelector(
+        (state: any) => state.chat.unseenChat
+    );
+
+    const [loggedData, setLoggedinData] = useState<loginModel>();
+
+    // const [notificationCount, setNotificationCount] = useState(0);
 
     useEffect(() => {
-        if (userId) {
-            unseenNotificationsCount(userId);
-        }
-    }, [userId]);
-
-    //Permission Cloud Messaging FCM Starts
-
-    useEffect(() => {
-        const unsubscribe = messaging().onMessage(async remoteMessage => {
-            // Alert.alert('A new FCM message arrived!', JSON.stringify(remoteMessage));
-            onDisplayNotification(remoteMessage);
-        });
-
-        return unsubscribe;
+        const checkLoggedIn = async () => {
+            const loggedData: loginModel = await Helpers.GetLoggedData();
+            if (loggedData) {
+                setLoggedinData(loggedData);
+            } else {
+                if (!navigation.isFocused()) return; // prevent loop
+                navigation.replace("Events"); // use replace instead of navigate
+            }
+        };
+        checkLoggedIn();
     }, []);
-
-
-    const onDisplayNotification = async (remoteMessage: any) => {
-        // Create a channel (required for Android)
-        unseenNotificationsCount(remoteMessage.data.userId);
-    }
-
-    //Permission Cloud Messaging FCM Ends
-
-    const unseenNotificationsCount = (id: string) => {
-        axios.get(`${Globals.API_URL}Notification/UnseenNotificationsCount?userId=${id}`).then((r: any) => {
-            const response: number = r.data;
-            setNotificationCount(response);
-        })
-    }
 
     return (
         <>
-            <View style={[{ height: 75 }]}>
-                <View style={styles.footerContainer}>
-                    <View style={styles.footerWrap}>
-                        <View style={styles.footerRow}>
+            {
+                hideItems == false && (
+                    <View style={styles.footerContainer}>
+                        <SafeAreaView edges={['bottom']}>
+                            <View style={styles.footerWrap}>
+                                <View style={[styles.footerRow, {
+                                    alignItems: "flex-end",
+                                    height: 25,
+                                }]}>
+                                    {
+                                        loggedData?.event.Items?.map((m: any) => {
+                                            var item: EventItemModel = m;
+                                            if (item.footer) {
+                                                if (item.Name == activeTab) {
+                                                    return (
+                                                        <TouchableOpacity key={item.Id} style={[styles.footerItem]}
+                                                            onPress={() => {
+                                                                if (item.Link) {
+                                                                    if (item.iframe) {
+                                                                        navigation.navigate("IframeScreen", { id: item.Id });
+                                                                    }
+                                                                    else {
+                                                                        navigation.navigate(item.Link);
+                                                                    }
+                                                                }
+                                                            }}
+                                                        >
+                                                            {item.Icon && (
+                                                                <View style={{
+                                                                    borderRadius: 50,
+                                                                    borderColor: "#00000010",
+                                                                    borderWidth: 2,
+                                                                }}>
+                                                                    <View style={{ padding: 15, borderColor: Variables.White, borderWidth: 10, borderRadius: 50, backgroundColor: loggedData?.event.PrimaryColor }}>
 
-                            {
-                                activeEvent?.Items.map((m: any) => {
-                                    var item: EventItemModel = m;
-                                    if (item.footer) {
-                                        return (
-                                            <TouchableOpacity key={item.Id} style={styles.footerItem}
-                                                onPress={() => {
-                                                    if (item.Link) {
-                                                        if (item.iframe) {
-                                                            navigation.replace("IframeScreen", { id: item.Id });
-                                                        }
-                                                        else {
-                                                            navigation.replace(item.Link);
-                                                        }
-                                                    }
-                                                }}
-                                            >
-                                                {item.Icon && (
-                                                    <Image
-                                                        source={{ uri: item.Icon }}
-                                                        style={styles.footerIcon}
-                                                    />
-                                                )}
-                                                <Text style={styles.footerText}>{item.Name}</Text>
-                                            </TouchableOpacity>
-                                        )
+                                                                        {item.Icon.includes("http") ? (
+                                                                            <Image
+                                                                                source={{ uri: item.IconActive }}
+                                                                                style={{ width: 30, height: 30 }}
+                                                                            />
+                                                                        ) : (
+                                                                            <Ionicons style={[genericStyle.icon]} name={`${item.IconActive}`} size={30} color={Variables.White} />
+                                                                        )}
+                                                                    </View>
+                                                                </View>
+                                                            )}
+                                                        </TouchableOpacity>
+                                                    )
+                                                }
+                                                else {
+                                                    return (
+                                                        <TouchableOpacity key={item.Id} style={[styles.footerItem]}
+                                                            onPress={() => {
+                                                                if (item.Link) {
+                                                                    if (item.iframe) {
+                                                                        navigation.navigate("IframeScreen", { id: item.Id });
+                                                                    }
+                                                                    else {
+                                                                        navigation.navigate(item.Link);
+                                                                    }
+                                                                }
+                                                            }}
+                                                        >
+                                                            {
+                                                                item.Icon.includes("http") ? (
+                                                                    <>
+                                                                        <Image
+                                                                            source={{ uri: item.Icon }}
+                                                                            style={{ width: 25, height: 25 }}
+                                                                        />
+                                                                        {
+                                                                            item.Link == "Chat" && unseenChatCount > 0 && (
+                                                                                <View style={[styles.notificationCountWrap, { right: 20 }]}>
+                                                                                    <Text style={styles.notificationCount}>{unseenChatCount}</Text>
+                                                                                </View>
+                                                                            )
+                                                                        }
+                                                                    </>
+                                                                ) : (
+                                                                    <>
+                                                                        <Ionicons
+                                                                            style={{
+                                                                                height: 25,
+                                                                                width: 25,
+                                                                            }}
+                                                                            name={`${item.Icon}`} size={25} color={loggedData?.event.PrimaryColor} />
+                                                                        {
+                                                                            item.Link == "Chat" && unseenChatCount > 0 && (
+                                                                                <View style={[styles.notificationCountWrap, { right: 20 }]}>
+                                                                                    <Text style={styles.notificationCount}>{unseenChatCount}</Text>
+                                                                                </View>
+                                                                            )
+                                                                        }
+                                                                    </>
+                                                                )
+                                                            }
+                                                        </TouchableOpacity>
+                                                    )
+                                                }
+
+                                            }
+                                        })
                                     }
-                                })
-                            }
-                        </View>
-                    </View>
-                </View>
-            </View>
+                                </View>
 
+                                <View style={[styles.footerRow]}>
+                                    {
+                                        loggedData?.event.Items?.map((m: any) => {
+                                            var item: EventItemModel = m;
+                                            if (item.footer) {
+                                                return (
+                                                    <TouchableOpacity key={item.Id} style={[styles.footerItem]}
+                                                        onPress={() => {
+                                                            if (item.Link) {
+                                                                if (item.iframe) {
+                                                                    navigation.navigate("IframeScreen", { id: item.Id });
+                                                                }
+                                                                else {
+                                                                    navigation.navigate(item.Link);
+                                                                }
+                                                            }
+                                                        }}
+                                                    >
+                                                        <Text style={styles.footerText}>{item.Name}</Text>
+                                                    </TouchableOpacity>
+                                                )
+
+                                            }
+                                        })
+                                    }
+                                </View>
+                            </View>
+                        </SafeAreaView>
+                    </View>
+                )
+            }
 
             <View style={[styles.notificationWrap, { zIndex: 100 }]}>
-                <TouchableOpacity style={[styles.notificationIconWrap, { backgroundColor: activeEvent?.PrimaryColor }]} onPress={(e) => { navigation.replace("Notifications") }}>
+                <TouchableOpacity style={[styles.notificationIconWrap]} onPress={(e) => { navigation.navigate("NotificationScreen") }}>
                     {
-                        notificationCount > 0 && (
+                        unseenCount > 0 && (
                             <View style={styles.notificationCountWrap}>
-                                <Text style={styles.notificationCount}>{notificationCount}</Text>
+                                <Text style={styles.notificationCount}>{unseenCount}</Text>
                             </View>
                         )
                     }
 
-                    <Image style={styles.notificationIcon} source={require("../assets/imgs/icons/notification.png")} />
+                    <Ionicons style={{
+                        height: 25,
+                        width: 25,
+                    }} name="notifications-sharp" size={25} color={loggedData?.event.PrimaryColor} />
                 </TouchableOpacity>
             </View>
 

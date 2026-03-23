@@ -8,26 +8,31 @@ const style = StyleSheet.create({
     },
 
     NotificationWrap: {
-        backgroundColor: Variables.GrayOpacity,
         padding: 15,
-        position: "relative",
-        borderColor: "silver",
-        borderBottomWidth: 1,
-    },
-
-    NotificationUnseenWrap: {
-        backgroundColor: "white",
-        padding: 15,
-        position: "relative",
-        borderColor: "silver",
+        borderColor: Variables.TextFieldColor,
         borderBottomWidth: 1,
     },
 
     NotificationHeading: {
+        fontSize: Variables.SecondaryTextSize,
+        marginBottom: 5,
+        color: Variables.LightBlack
+    },
+
+    NotificationSubHeading: {
+        fontSize: Variables.SmallTextSize,
+        marginBottom: 5,
+        color: Variables.LightBlack,
+    },
+
+     NotificationTimeText: {
+        fontSize: Variables.SmallTextSize,
+        color: Variables.LightBlack,
     },
 
     NotificationUnseenHeading: {
         fontWeight: 600,
+        color: Variables.Black,
     },
 
     NotificationLabel: {

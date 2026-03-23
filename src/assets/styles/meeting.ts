@@ -11,6 +11,12 @@ const style = StyleSheet.create({
         padding: 15,
     },
 
+     KeyboardClose: {
+          position: "absolute",
+        bottom: 0,
+        width: "100%"
+    },
+
     agendaFilterWrap: {
         textAlign: "left",
         width: "100%"
@@ -29,22 +35,24 @@ const style = StyleSheet.create({
 
     filterField: {
         borderWidth: 1,
-        borderColor: "silver",
-        padding: 8,
-        fontSize: 16,
-        borderRadius: 5,
-        marginBottom: 15,
+        borderColor: Variables.TextFieldColor,
+        paddingHorizontal: 15,
+        fontSize: Variables.SecondaryTextSize,
+        color: Variables.Black,
+        height: 40,
+        borderRadius: 25,
+        marginBottom: 20,
     },
 
     filterFieldText: {
-        fontSize: 16,
+        fontSize: Variables.SecondaryTextSize,
     },
 
     label: {
-        fontSize: 14,
+        fontSize: Variables.SecondaryTextSize,
+        color: Variables.PlaceHolderColor,
         fontWeight: 600,
-        marginBottom: 5,
-        paddingLeft: 1,
+        marginBottom: 10,
     },
 
     TimeFlex: {
@@ -58,18 +66,18 @@ const style = StyleSheet.create({
 
     meetingButton: {
         backgroundColor: Variables.PrimaryColor,
-        color: "white",
-        borderRadius: 5,
-        padding: 10,
-        textAlign: "center",
-        fontSize: 16,
+        color: Variables.White,
+        paddingVertical: 10,
+        borderRadius: 25,
+        marginBottom: 20,
+        width: 200,
     },
 
     errorMessage: {
         color: Variables.DangerColor,
-        marginBottom: 15,
-        fontSize: 16,
-    }
+        marginBottom: 20,
+        fontSize: Variables.SecondaryTextSize,
+    },
 });
 
 export default style;
