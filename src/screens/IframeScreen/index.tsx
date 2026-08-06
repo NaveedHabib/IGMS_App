@@ -17,6 +17,7 @@ import genericStyle from "../../assets/styles/generic";
 import AttendeesListSkeleton from "../Attendees/listskeleton";
 import Variables from "../../../modules/Variables";
 import Ionicons from "react-native-vector-icons/Ionicons";
+import Translation from "../../../modules/Translation";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'Dashboard'>;
 
@@ -55,6 +56,23 @@ export default function IframeScreen() {
         checkLoggedIn();
     }, []);
 
+    const [language, setLanguage] = useState<string>("");
+    const [translations, setTranslations] = useState<any[]>([]);
+    useEffect(() => {
+        loadLanguage();
+        loadTranslations();
+    }, []);
+
+    const loadLanguage = async () => {
+        const lang = await Translation.getLanguage();
+        setLanguage(lang);
+    };
+
+    const loadTranslations = async () => {
+        const data = await Translation.getTranslations();
+        setTranslations(data);
+    };
+
     useEffect(() => {
         if (loggedData) {
             GetItem();
@@ -83,69 +101,69 @@ export default function IframeScreen() {
 
                 <StatusBar barStyle="light-content" backgroundColor={isTop ? "transparent" : Variables.Black} translucent />
 
-                    <View style={[genericStyle.screenHeader, { paddingTop: 0 }]}>
+                <View style={[genericStyle.screenHeader, { paddingTop: 0 }]}>
 
-                        <ImageBackground
-                            source={{ uri: loggedData?.event.PageShortBackground }}
-                            style={{
-                                width: "100%",
-                                justifyContent: "center",
-                            }}
-                            resizeMode="cover"
-                        >
+                    <ImageBackground
+                        source={{ uri: loggedData?.event.PageShortBackground }}
+                        style={{
+                            width: "100%",
+                            justifyContent: "center",
+                        }}
+                        resizeMode="cover"
+                    >
 
+                        <View style={{
+                            flexDirection: "row",
+                            gap: 10,
+                            alignItems: "center",
+                            position: "relative",
+                            top: 55,
+                            left: 15
+                        }}>
                             <View style={{
-                                flexDirection: "row",
-                                gap: 10,
-                                alignItems: "center",
-                                position: "relative",
-                                top: 55,
-                                left: 15
+                                backgroundColor: Variables.White,
+                                borderRadius: 50,
+                                padding: 5,
+                                borderColor: "#00000010",
+                                borderWidth: 2,
+                                display: "flex",
+                                alignItems: "center"
                             }}>
-                                <View style={{
-                                    backgroundColor: Variables.White,
-                                    borderRadius: 50,
-                                    padding: 5,
-                                    borderColor: "#00000010",
-                                    borderWidth: 2,
-                                    display: "flex",
-                                    alignItems: "center"
+                                <TouchableOpacity onPress={(e) => {
+                                    navigation.goBack();
                                 }}>
-                                    <TouchableOpacity onPress={(e) => {
-                                        navigation.goBack();
-                                    }}>
-                                        <Ionicons
-                                            style={{
-                                                height: 25,
-                                                width: 25,
-                                            }}
-                                            name={"arrow-back-outline"} size={25} color={loggedData?.event.PrimaryColor} />
-                                    </TouchableOpacity>
-                                </View>
-
-                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>{ActiveEventItem?.Name}</Text>
+                                    <Ionicons
+                                        style={{
+                                            height: 25,
+                                            width: 25,
+                                        }}
+                                        name={language == "en-US" ? "arrow-back-outline" : "arrow-forward-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                </TouchableOpacity>
                             </View>
 
-                            <View style={{ paddingHorizontal: 15 }}>
-                                <View style={{
-                                    marginTop: 90,
-                                }}></View>
-                            </View>
-
-                        </ImageBackground>
-
-                        <View style={{ paddingTop: 20, backgroundColor: Variables.White, height: height }}>
-                            {
-                                ActiveEventItem?.Link && (
-                                    <WebView
-                                        source={{ uri: ActiveEventItem.Link }}
-                                        style={{ flex: 1, backgroundColor: Variables.White }}
-                                        scrollEnabled={true}
-                                    />
-                                )
-                            }
+                            <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>{Translation.getText(ActiveEventItem?.Name, translations, language)}</Text>
                         </View>
+
+                        <View style={{ paddingHorizontal: 15 }}>
+                            <View style={{
+                                marginTop: 90,
+                            }}></View>
+                        </View>
+
+                    </ImageBackground>
+
+                    <View style={{ paddingTop: 20, backgroundColor: Variables.White, height: height }}>
+                        {
+                            ActiveEventItem?.Link && (
+                                <WebView
+                                    source={{ uri: ActiveEventItem.Link }}
+                                    style={{ flex: 1, backgroundColor: Variables.White }}
+                                    scrollEnabled={true}
+                                />
+                            )
+                        }
                     </View>
+                </View>
             </View>
         )
     )

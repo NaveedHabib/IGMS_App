@@ -8,9 +8,11 @@ export class AgendaFiltersModel {
 export class AgendaDaysModel {
     public ItemID!: number;
     public Name!: string;
+    public ArabicName!: string;
     public Date!: string;
     public EventId!: string;
     public Description!: string;
+    public ArabicDescription!: string;
 }
 
 export class AgendaRoomsModel {

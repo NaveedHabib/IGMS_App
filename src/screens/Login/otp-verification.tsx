@@ -17,6 +17,7 @@ import { RegistrantViewModel } from "../../../sysmodels/AttendeesModel";
 import { useDispatch } from "react-redux";
 import Notifications from "../../../modules/Notifications";
 import { SafeAreaView } from "react-native-safe-area-context";
+import Translation from "../../../modules/Translation";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'OTPVerfication'>;
 
@@ -58,6 +59,31 @@ export default function OTPVerfication() {
         }, [])
     );
 
+      const [isArabicApp, setIsArabicApp] = useState<boolean>(false);
+    useEffect(() => {
+        axios.get(`${Globals.API_URL}Generic/IsArabic?codename=${Globals.App_Name}`).then((r: any) => {
+            const response: boolean = r.data;
+            setIsArabicApp(response);
+        })
+    }, []);
+
+    const [language, setLanguage] = useState<string>("");
+    const [translations, setTranslations] = useState<any[]>([]);
+    useEffect(() => {
+        loadLanguage();
+        loadTranslations();
+    }, []);
+
+    const loadLanguage = async () => {
+        const lang = await Translation.getLanguage();
+        setLanguage(lang);
+    };
+
+    const loadTranslations = async () => {
+        const data = await Translation.getTranslations();
+        setTranslations(data);
+    };
+
      const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
     
         useEffect(() => {
@@ -83,11 +109,11 @@ export default function OTPVerfication() {
             if (response.status.code == 200) {
                 setOtp(["", "", "", "", ""]);
                 inputs.current[0].focus();
-                setSuccessMessage(response.status.message);
+                setSuccessMessage(Translation.getText(response.status.message, translations, language));
                 setResendOTP(false);
             }
             else {
-                setErrorMessage(response.status.message);
+                setErrorMessage(Translation.getText(response.status.message, translations, language));
                 setResendOTP(true);
             }
         })
@@ -150,14 +176,14 @@ export default function OTPVerfication() {
             }
             else {
                 setLoading(false);
-                setErrorMessage("OTP code is not correct.");
+                setErrorMessage(Translation.getText("OTP code is not correct.", translations, language));
                 setResendOTP(true);
             }
 
         }
         else {
             setLoading(false);
-            setErrorMessage("Please enter OTP code.");
+            setErrorMessage(Translation.getText("Please enter OTP code.", translations, language));
         }
     }
 
@@ -194,7 +220,7 @@ export default function OTPVerfication() {
         <>
             <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
             <View style={{ flex: 1 }}>
-                {/* <HeaderComponent heading={""} /> */}
+                <HeaderComponent heading={""} isArabicApp={isArabicApp} language={language} translations={translations} />
 
                 {
                     event.Background && (
@@ -213,10 +239,10 @@ export default function OTPVerfication() {
 
                                     <View style={[{ flex: 1 }]}>
 
-                                        <SplashContentComponent event={event} />
+                                        <SplashContentComponent event={event} isArabicApp={isArabicApp} language={language} translations={translations} />
 
                                         <SafeAreaView edges={['bottom']} style={styles.loginFormWrapper}>
-                                           <Text style={[styles.loginFormLabel, { marginBottom: 5 }]}>Enter the code sent to your email</Text>
+                                           <Text style={[styles.loginFormLabel, { marginBottom: 5 }]}>{Translation.getText("Enter the code sent to your email", translations, language)}</Text>
                                             <Text style={{ color: Variables.Gray, textAlign: "center", fontSize: Variables.SecondaryTextSize, marginBottom: 20 }}>{email}</Text>
                                             <View style={{ marginBottom: 20 }}>
                                                 {/* OTP Boxes */}
@@ -259,7 +285,7 @@ export default function OTPVerfication() {
                                                         <TouchableOpacity style={{ marginHorizontal: 10, backgroundColor: Variables.TextFieldColor, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 25, width: 130 }} onPress={(e) => {
                                                             ResendOTP();
                                                         }}>
-                                                            <Text style={{ textAlign: "center" }}>Resend OTP?</Text>
+                                                            <Text style={{ textAlign: "center" }}>{Translation.getText("Resend OTP?", translations, language)}</Text>
                                                         </TouchableOpacity>
                                                     )
                                                 }
@@ -269,7 +295,7 @@ export default function OTPVerfication() {
                                                 disabled={loading}
                                                 style={[styles.loginFormSubmit, { backgroundColor: event?.PrimaryColor, opacity: loading ? 0.7 : 1 }]}
                                             >
-                                                {loading ? <ActivityIndicator color={Variables.White} /> : <Text style={{ color: Variables.White, textAlign: "center" }}>Continue</Text>}
+                                                {loading ? <ActivityIndicator color={Variables.White} /> : <Text style={{ color: Variables.White, textAlign: "center" }}>{Translation.getText("Continue", translations, language)}</Text>}
                                             </TouchableOpacity>
                                         </SafeAreaView>
                                     </View>

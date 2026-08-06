@@ -12,6 +12,7 @@ import Variables from "../../../modules/Variables";
 import { BoxImage } from "../../components/ImageComponent";
 import ActiveEventModel from "../../../sysmodels/activeEventModel";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Translation from "../../../modules/Translation";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'Events'>;
 
@@ -57,27 +58,27 @@ export default function Events() {
             const response: Array<ActiveEventModel> = r.data;
 
             if (loggedData) {
-                  navigation.reset({
-                        index: 0,
-                        routes: [
-                            { name: "Dashboard" }
-                        ],
-                    });
+                navigation.reset({
+                    index: 0,
+                    routes: [
+                        { name: "Dashboard" }
+                    ],
+                });
                 // navigation.replace("Dashboard");
                 return; // ✅ STOP further navigation
             }
 
             if (response.length == 1) {
                 // navigation.replace("Splash", { event: response[0] });
-                 navigation.reset({
-                        index: 0,
-                        routes: [
-                            {
-                                name: "Splash",
-                                params: { event: response[0] }
-                            }
-                        ],
-                    });
+                navigation.reset({
+                    index: 0,
+                    routes: [
+                        {
+                            name: "Splash",
+                            params: { event: response[0] }
+                        }
+                    ],
+                });
             } else {
                 setAtiveEvents(response);
                 setIsLoaded(true);
@@ -86,6 +87,31 @@ export default function Events() {
 
         init();
     }, []);
+
+    const [isArabicApp, setIsArabicApp] = useState<boolean>(false);
+    useEffect(() => {
+        axios.get(`${Globals.API_URL}Generic/IsArabic?codename=${Globals.App_Name}`).then((r: any) => {
+            const response: boolean = r.data;
+            setIsArabicApp(response);
+        })
+    }, []);
+
+    const [language, setLanguage] = useState<string>("");
+    const [translations, setTranslations] = useState<any[]>([]);
+    useEffect(() => {
+        loadLanguage();
+        loadTranslations();
+    }, []);
+
+    const loadLanguage = async () => {
+        const lang = await Translation.getLanguage();
+        setLanguage(lang);
+    };
+
+    const loadTranslations = async () => {
+        const data = await Translation.getTranslations();
+        setTranslations(data);
+    };
 
     return (
         isLoaded && (
@@ -96,8 +122,23 @@ export default function Events() {
 
                     <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
 
-                        <View style={[styles.topHeader, genericStyle.screenHeader, { marginBottom: 20 }]}>
-                            <Text style={{ color: Variables.White }}>Active Events</Text>
+                        <View style={[styles.topHeader, genericStyle.screenHeader, { marginBottom: 20, flexDirection: "row", justifyContent: "space-between" }]}>
+                            <Text style={{ color: Variables.White }}>{Translation.getText("Active Events", translations, language)}</Text>
+                        {
+                            isArabicApp && (
+                                <TouchableOpacity
+                                    onPress={(e) => {
+                                        Translation.changeLanguage(language == "en-US" ? "ar-AE" : "en-US");
+                                    }}
+                                >
+                                    {
+                                        language && (
+                                            <Text style={{ color: Variables.White, borderWidth: 1, borderColor: Variables.White, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 5, fontSize: Variables.SecondaryTextSize }}>{language == "en-US" ? "العربية" : "English"}</Text>
+                                        )
+                                    }
+                                </TouchableOpacity>
+                            )
+                        }
                         </View>
 
                         <View style={[styles.container]}>
@@ -116,15 +157,15 @@ export default function Events() {
                                                         BoxImage(item.Thumbnail, item.Name)
                                                     }
                                                     <View style={styles.partnerContent}>
-                                                        <Text style={styles.partnerContentName}>{item.Name}</Text>
+                                                        <Text style={styles.partnerContentName}>{Translation.getText(item.Name, translations, language)}</Text>
                                                         {
                                                             item.Time && (
-                                                                <Text style={styles.partnerContentSubName}>{item.Time.replace(/\n/g, " ")}</Text>
+                                                                <Text style={styles.partnerContentSubName}>{Translation.getText(item.Time, translations, language).replace(/\r\n|\r|\n/g, " ")}</Text>
                                                             )
                                                         }
                                                         {
                                                             item.Location && (
-                                                                <Text style={styles.partnerContentSubName}>{item.Location.replace(/\n/g, " ")}</Text>
+                                                                <Text style={styles.partnerContentSubName}>{Translation.getText(item.Location, translations, language).replace(/\r\n|\r|\n/g, " ")}</Text>
                                                             )
                                                         }
 
@@ -149,7 +190,7 @@ export default function Events() {
                                                                                 paddingRight: 10
                                                                             }}
                                                                         >
-                                                                            <Text style={{ color: "white", fontSize: 12, }}>Website</Text>
+                                                                            <Text style={{ color: "white", fontSize: 12, }}>{Translation.getText("Website", translations, language)}</Text>
                                                                         </View>
                                                                     </TouchableOpacity>
                                                                 )
@@ -172,7 +213,7 @@ export default function Events() {
                                                                                 paddingRight: 10
                                                                             }}
                                                                         >
-                                                                            <Text style={{ color: "white", fontSize: 12, }}>Register Now</Text>
+                                                                            <Text style={{ color: "white", fontSize: 12, }}>{Translation.getText("Register Now", translations, language)}</Text>
                                                                         </View>
                                                                     </TouchableOpacity>
                                                                 )
@@ -195,7 +236,7 @@ export default function Events() {
                                                                                 paddingRight: 10
                                                                             }}
                                                                         >
-                                                                            <Text style={{ color: "white", fontSize: 12, }}>Mobile App</Text>
+                                                                            <Text style={{ color: "white", fontSize: 12, }}>{Translation.getText("Mobile App", translations, language)}</Text>
                                                                         </View>
                                                                     </TouchableOpacity>
                                                                 )

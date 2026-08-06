@@ -20,6 +20,7 @@ import ExhibitorDetailSkeleton from "./detailskeleton";
 import Variables from "../../../modules/Variables";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import { RegistrantViewModel } from "../../../sysmodels/AttendeesModel";
+import Translation from "../../../modules/Translation";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'ExhibitorsDetail'>;
 
@@ -56,6 +57,23 @@ export default function ExhibitorsDetail() {
         };
         checkLoggedIn();
     }, []);
+
+       const [language, setLanguage] = useState<string>("");
+            const [translations, setTranslations] = useState<any[]>([]);
+            useEffect(() => {
+                loadLanguage();
+                loadTranslations();
+            }, []);
+        
+            const loadLanguage = async () => {
+                const lang = await Translation.getLanguage();
+                setLanguage(lang);
+            };
+        
+            const loadTranslations = async () => {
+                const data = await Translation.getTranslations();
+                setTranslations(data);
+            };
 
     useEffect(() => {
         if (loggedData) {
@@ -129,7 +147,7 @@ export default function ExhibitorsDetail() {
                                                 height: 25,
                                                 width: 25,
                                             }}
-                                            name={"arrow-back-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                            name={language == "en-US" ? "arrow-back-outline" : "arrow-forward-outline"} size={25} color={loggedData?.event.PrimaryColor} />
                                     </TouchableOpacity>
                                 </View>
 
@@ -202,7 +220,7 @@ export default function ExhibitorsDetail() {
                                 {
                                     exhibitor?.company_brief && (
                                         <View style={{ marginBottom: 20 }}>
-                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Details</Text>
+                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>{Translation.getText("Details", translations, language)}</Text>
                                             <Text style={style.PartnerDetailValue}>{exhibitor?.company_brief}</Text>
                                         </View>
                                     )
@@ -211,7 +229,7 @@ export default function ExhibitorsDetail() {
                                 {
                                     contactPersons && contactPersons?.length > 0 && (
                                         <View style={{ marginBottom: 20 }}>
-                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Contact Persons</Text>
+                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>{Translation.getText("Exhibitors", translations, language)}{Translation.getText("Contact Persons", translations, language)}</Text>
 
 
                                             {
@@ -246,7 +264,8 @@ export default function ExhibitorsDetail() {
                                                                             height: 25,
                                                                             width: 25,
                                                                         }}
-                                                                        name={"arrow-forward-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                                                         name={language == "en-US" ? "arrow-forward-outline" : "arrow-back-outline"}
+                                                                        size={25} color={loggedData?.event.PrimaryColor} />
                                                                 </View>
                                                             </View>
                                                         </TouchableOpacity>
@@ -263,7 +282,7 @@ export default function ExhibitorsDetail() {
                         </View>
                     </View>
                 </ScrollView>
-                <FooterComponent activeTab={"Home"} />
+                <FooterComponent activeTab={"Home"} translations={translations} language={language} />
             </View>
         )
     )

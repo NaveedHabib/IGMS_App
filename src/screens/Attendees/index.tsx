@@ -21,6 +21,7 @@ import loginModel from "../../../sysmodels/loginModel";
 import genericStyle from "../../assets/styles/generic";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import AttendeesListSkeleton from "./listskeleton";
+import Translation from "../../../modules/Translation";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'Attendees'>;
 
@@ -64,6 +65,23 @@ export default function Attendees() {
         };
         checkLoggedIn();
     }, []);
+
+      const [language, setLanguage] = useState<string>("");
+        const [translations, setTranslations] = useState<any[]>([]);
+        useEffect(() => {
+            loadLanguage();
+            loadTranslations();
+        }, []);
+    
+        const loadLanguage = async () => {
+            const lang = await Translation.getLanguage();
+            setLanguage(lang);
+        };
+    
+        const loadTranslations = async () => {
+            const data = await Translation.getTranslations();
+            setTranslations(data);
+        };
 
     useEffect(() => {
         if (loggedData) {
@@ -155,11 +173,11 @@ export default function Attendees() {
                                                 height: 25,
                                                 width: 25,
                                             }}
-                                            name={"arrow-back-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                            name={language == "en-US" ? "arrow-back-outline" : "arrow-forward-outline"} size={25} color={loggedData?.event.PrimaryColor} />
                                     </TouchableOpacity>
                                 </View>
 
-                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>Matchmaking</Text>
+                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>{Translation.getText("Matchmaking", translations, language)}</Text>
                             </View>
 
                             <View style={{ paddingHorizontal: 15 }}>
@@ -193,7 +211,7 @@ export default function Attendees() {
                                         value={keySearch}
                                         onChangeText={setKeySearch}
                                         style={style.PageFilterField}
-                                        placeholder="Search..."
+                                       placeholder={`${Translation.getText("Search", translations, language)}...`}
                                         placeholderTextColor={Variables.PlaceHolderColor}
                                     />
 
@@ -309,7 +327,8 @@ export default function Attendees() {
                                                                 height: 25,
                                                                 width: 25,
                                                             }}
-                                                            name={"arrow-forward-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                                           name={language == "en-US" ? "arrow-forward-outline" : "arrow-back-outline"}
+                                                            size={25} color={loggedData?.event.PrimaryColor} />
                                                     </View>
                                                 </View>
 
@@ -344,7 +363,8 @@ export default function Attendees() {
                                                         height: 25,
                                                         width: 25,
                                                     }}
-                                                    name={"chevron-back-outline"} size={25} color={Variables.White} />
+                                                    name={language == "en-US" ? "chevron-back-outline" : "chevron-forward-outline"}
+                                                    size={25} color={Variables.White} />
                                             </View>
                                         ) : (
                                             <TouchableOpacity onPress={(e) => {
@@ -357,7 +377,7 @@ export default function Attendees() {
                                                             height: 25,
                                                             width: 25,
                                                         }}
-                                                        name={"chevron-back-outline"} size={25} color={Variables.White} />
+                                                         name={language == "en-US" ? "chevron-back-outline" : "chevron-forward-outline"} size={25} color={Variables.White} />
                                                 </View>
                                             </TouchableOpacity>
                                         )
@@ -365,7 +385,7 @@ export default function Attendees() {
                                 }
 
                                 <Text style={style.paginationPageNo}>
-                                    {registrants?.pagination.current_page}
+                                    {registrants?.pagination.current_page.toLocaleString(language)}
                                 </Text>
 
                                 {
@@ -377,7 +397,8 @@ export default function Attendees() {
                                                         height: 25,
                                                         width: 25,
                                                     }}
-                                                    name={"chevron-forward-outline"} size={25} color={Variables.White} />
+                                                     name={language == "en-US" ? "chevron-forward-outline" : "chevron-back-outline"}
+                                                     size={25} color={Variables.White} />
                                             </View>
                                         ) : (
                                             <TouchableOpacity onPress={(e) => {
@@ -391,7 +412,8 @@ export default function Attendees() {
                                                             height: 25,
                                                             width: 25,
                                                         }}
-                                                        name={"chevron-forward-outline"} size={25} color={Variables.White} />
+                                                         name={language == "en-US" ? "chevron-forward-outline" : "chevron-back-outline"}
+                                                         size={25} color={Variables.White} />
                                                 </View>
                                             </TouchableOpacity>
                                         )
@@ -410,7 +432,7 @@ export default function Attendees() {
                                 <View style={modalstyle.modalBackground}>
                                     <View style={modalstyle.modalContainer}>
                                         <View style={modalstyle.modelCloseWrap}>
-                                            <Text style={modalstyle.modelFilterHeading}>Filter</Text>
+                                            <Text style={modalstyle.modelFilterHeading}>{Translation.getText("Filter", translations, language)}</Text>
 
                                             <TouchableOpacity style={modalstyle.modelClose} onPress={(e) => {
                                                 setFilterModalVisible(false)
@@ -482,7 +504,7 @@ export default function Attendees() {
                                                 }
                                             }}
                                         >
-                                            <Text style={[modalstyle.ApplyButton, { color: loggedData?.event.PrimaryColor, borderColor: loggedData?.event.PrimaryColor }]}>Apply Filter</Text>
+                                            <Text style={[modalstyle.ApplyButton, { color: loggedData?.event.PrimaryColor, borderColor: loggedData?.event.PrimaryColor }]}>{Translation.getText("Apply Filter", translations, language)}</Text>
                                         </TouchableOpacity>
 
                                     </View>
@@ -491,7 +513,7 @@ export default function Attendees() {
                         </View>
                     </View>
                 </ScrollView>
-                <FooterComponent activeTab={"Home"} />
+                <FooterComponent activeTab={"Home"} translations={translations} language={language} />
             </View>
         )
     )

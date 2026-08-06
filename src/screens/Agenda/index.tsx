@@ -17,6 +17,7 @@ import genericStyle from "../../assets/styles/generic";
 import Variables from "../../../modules/Variables";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import AgendaSkeleton from "./skeleton";
+import Translation from "../../../modules/Translation";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'Agenda'>;
 
@@ -75,11 +76,30 @@ export default function Agenda() {
         }
     }, [loggedData]);
 
+
+
+    const [language, setLanguage] = useState<string>("");
+    const [translations, setTranslations] = useState<any[]>([]);
     useEffect(() => {
-        if (filterDay) {
+        loadLanguage();
+        loadTranslations();
+    }, []);
+
+    const loadLanguage = async () => {
+        const lang = await Translation.getLanguage();
+        setLanguage(lang);
+    };
+
+    const loadTranslations = async () => {
+        const data = await Translation.getTranslations();
+        setTranslations(data);
+    };
+
+    useEffect(() => {
+        if (filterDay && language) {
             GetAgendaData();
         }
-    }, [filterDay]);
+    }, [filterDay, language]);
 
     function GetAgendaFilters() {
         if (loggedData) {
@@ -111,7 +131,7 @@ export default function Agenda() {
     }
 
     function GetAgendaData() {
-        axios.get(`${Globals.Speakers_API_URL}website/agenda?EventId=${loggedData?.event?.EventId}&DayId=${filterDay}&KeySearch=&RoomId=&SessionTypeId=&AgendaTrackId=&SessionPartnerId=`).then((r: any) => {
+        axios.get(`${Globals.Speakers_API_URL}website/agenda?EventId=${loggedData?.event?.EventId}&language=${language}&DayId=${filterDay}&KeySearch=&RoomId=&SessionTypeId=&AgendaTrackId=&SessionPartnerId=`).then((r: any) => {
             var response: Array<AgendaModel> = r.data;
 
             setFilterTracks([]);
@@ -237,11 +257,11 @@ export default function Agenda() {
                                                 height: 25,
                                                 width: 25,
                                             }}
-                                            name={"arrow-back-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                            name={language == "en-US" ? "arrow-back-outline" : "arrow-forward-outline"} size={25} color={loggedData?.event.PrimaryColor} />
                                     </TouchableOpacity>
                                 </View>
 
-                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>Agenda</Text>
+                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>{Translation.getText("Agenda", translations, language)}</Text>
                             </View>
 
                             <View style={{ paddingHorizontal: 15 }}>
@@ -275,7 +295,7 @@ export default function Agenda() {
                                         value={keySearch}
                                         onChangeText={setKeySearch}
                                         style={style.PageFilterField}
-                                        placeholder="Search..."
+                                        placeholder={`${Translation.getText("Search", translations, language)}...`}
                                         placeholderTextColor={Variables.PlaceHolderColor}
                                     />
 
@@ -286,7 +306,7 @@ export default function Agenda() {
                                             Keyboard.dismiss();
                                             filterAgenda()
                                         }}>
-                                        {btnLoading ? <ActivityIndicator color={Variables.White} /> : <Text style={{ color: Variables.White, textAlign: "center" }}>Search</Text>}
+                                        {btnLoading ? <ActivityIndicator color={Variables.White} /> : <Text style={{ color: Variables.White, textAlign: "center" }}>{Translation.getText("Search", translations, language)}</Text>}
                                     </TouchableOpacity>
                                 </View>
 
@@ -329,7 +349,12 @@ export default function Agenda() {
                                                             }
                                                         }}
                                                     >
-                                                        <Text style={[genericStyle.tab, { backgroundColor: filterDay == d.ItemID.toString() ? loggedData?.event.PrimaryColor : loggedData?.event.PrimaryColorOpacity }]}>{d.Name}</Text>
+                                                        <Text
+                                                            style={[genericStyle.tab, {
+                                                                backgroundColor: filterDay == d.ItemID.toString() ? loggedData?.event.PrimaryColor : "#f5f5f5",
+                                                                color: filterDay == d.ItemID.toString() ? "#fff" : "#666",
+                                                            }]}
+                                                        >{language == "en-US" ? d.Name : d.ArabicName}</Text>
                                                     </TouchableOpacity>
                                                 )
                                             })
@@ -349,9 +374,9 @@ export default function Agenda() {
                                                         <Text
                                                             numberOfLines={1}
                                                             ellipsizeMode="tail"
-                                                            style={[style.AgendaContentType, { width: "100%" }]}>{Helpers.dateFormat(item.Date.toString())}</Text>
-                                                        <Text style={[style.AgendaContentTime]}>{Helpers.agendaTimeFormat(item.StartTime)}</Text>
-                                                        <Text style={[style.AgendaContentTime]}>{Helpers.agendaTimeFormat(item.EndTime)}</Text>
+                                                            style={[style.AgendaContentType, { width: "100%" }]}>{Helpers.dateFormat(item.Date.toString(), language)}</Text>
+                                                        <Text style={[style.AgendaContentTime]}>{Helpers.agendaTimeFormat(item.StartTime, language)}</Text>
+                                                        <Text style={[style.AgendaContentTime]}>{Helpers.agendaTimeFormat(item.EndTime, language)}</Text>
                                                     </View>
                                                     <View style={{ flex: 1, borderLeftWidth: 1, borderColor: Variables.TextFieldColor, paddingLeft: 15 }}>
                                                         {
@@ -396,7 +421,7 @@ export default function Agenda() {
                                 <View style={modalstyle.modalBackground}>
                                     <View style={[modalstyle.modalContainer, { maxHeight: "90%" }]}>
                                         <View style={modalstyle.modelCloseWrap}>
-                                            <Text style={modalstyle.modelFilterHeading}>Filter</Text>
+                                            <Text style={modalstyle.modelFilterHeading}>{Translation.getText("Filter", translations, language)}</Text>
 
                                             <TouchableOpacity style={modalstyle.modelClose} onPress={(e) => {
                                                 setFilterModalVisible(false)
@@ -412,7 +437,7 @@ export default function Agenda() {
                                         <ScrollView style={{ flex: 1 }}>
 
                                             <View style={{ marginBottom: 20 }}>
-                                                <Text style={{ color: loggedData?.event.PrimaryColor, fontSize: Variables.PrimaryTextSize, fontWeight: 600 }}>Tracks</Text>
+                                                <Text style={{ color: loggedData?.event.PrimaryColor, fontSize: Variables.PrimaryTextSize, fontWeight: 600 }}>{Translation.getText("Tracks", translations, language)}</Text>
                                                 {
                                                     tracks?.map((c: string, index: number) => {
                                                         return (
@@ -459,7 +484,7 @@ export default function Agenda() {
                                             </View>
 
                                             <View style={{ marginBottom: 20 }}>
-                                                <Text style={{ color: loggedData?.event.PrimaryColor, fontSize: Variables.PrimaryTextSize, fontWeight: 600 }}>Session Types</Text>
+                                                <Text style={{ color: loggedData?.event.PrimaryColor, fontSize: Variables.PrimaryTextSize, fontWeight: 600 }}>{Translation.getText("Session Types", translations, language)}</Text>
                                                 {
                                                     sessionTypes?.map((c: string, index: number) => {
                                                         return (
@@ -511,7 +536,7 @@ export default function Agenda() {
                                                 filterAgenda();
                                             }}
                                         >
-                                            <Text style={[modalstyle.ApplyButton, { color: loggedData?.event.PrimaryColor, borderColor: loggedData?.event.PrimaryColor }]}>Apply Filter</Text>
+                                            <Text style={[modalstyle.ApplyButton, { color: loggedData?.event.PrimaryColor, borderColor: loggedData?.event.PrimaryColor }]}>{Translation.getText("Apply Filter", translations, language)}</Text>
                                         </TouchableOpacity>
 
                                     </View>
@@ -520,7 +545,7 @@ export default function Agenda() {
                         </View>
                     </View>
                 </ScrollView>
-                <FooterComponent activeTab={"Agenda"} />
+                <FooterComponent activeTab={"Agenda"} translations={translations} language={language} />
             </View>
         )
     )

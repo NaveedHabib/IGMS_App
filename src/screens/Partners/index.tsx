@@ -19,6 +19,7 @@ import genericStyle from "../../assets/styles/generic";
 import Variables from "../../../modules/Variables";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import PartnerListSkeleton from "./skeleton";
+import Translation from "../../../modules/Translation";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'Partners'>;
 
@@ -60,6 +61,23 @@ export default function Partners() {
         };
         checkLoggedIn();
     }, []);
+
+         const [language, setLanguage] = useState<string>("");
+                            const [translations, setTranslations] = useState<any[]>([]);
+                            useEffect(() => {
+                                loadLanguage();
+                                loadTranslations();
+                            }, []);
+                        
+                            const loadLanguage = async () => {
+                                const lang = await Translation.getLanguage();
+                                setLanguage(lang);
+                            };
+                        
+                            const loadTranslations = async () => {
+                                const data = await Translation.getTranslations();
+                                setTranslations(data);
+                            };
 
     useEffect(() => {
         if (loggedData) {
@@ -170,11 +188,11 @@ export default function Partners() {
                                                 height: 25,
                                                 width: 25,
                                             }}
-                                            name={"arrow-back-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                            name={language == "en-US" ? "arrow-back-outline" : "arrow-forward-outline"} size={25} color={loggedData?.event.PrimaryColor} />
                                     </TouchableOpacity>
                                 </View>
 
-                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>Partners</Text>
+                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>{Translation.getText("Partners", translations, language)}</Text>
                             </View>
 
                             <View style={{ paddingHorizontal: 15 }}>
@@ -208,7 +226,7 @@ export default function Partners() {
                                         value={keySearch}
                                         onChangeText={setKeySearch}
                                         style={style.PageFilterField}
-                                        placeholder="Search..."
+                                        placeholder={`${Translation.getText("Search", translations, language)}...`}
                                         placeholderTextColor={Variables.PlaceHolderColor}
                                     />
 
@@ -219,7 +237,7 @@ export default function Partners() {
                                             Keyboard.dismiss();
                                             filterList();
                                         }}>
-                                        {btnLoading ? <ActivityIndicator color={Variables.White} /> : <Text style={{ color: Variables.White, textAlign: "center" }}>Search</Text>}
+                                        {btnLoading ? <ActivityIndicator color={Variables.White} /> : <Text style={{ color: Variables.White, textAlign: "center" }}>{Translation.getText("Search", translations, language)}</Text>}
                                     </TouchableOpacity>
                                 </View>
 
@@ -291,7 +309,7 @@ export default function Partners() {
                                 <View style={modalstyle.modalBackground}>
                                     <View style={modalstyle.modalContainer}>
                                         <View style={modalstyle.modelCloseWrap}>
-                                            <Text style={modalstyle.modelFilterHeading}>Filter</Text>
+                                            <Text style={modalstyle.modelFilterHeading}>{Translation.getText("Filter", translations, language)}</Text>
 
                                             <TouchableOpacity style={modalstyle.modelClose} onPress={(e) => {
                                                 setFilterModalVisible(false)
@@ -356,7 +374,7 @@ export default function Partners() {
                                                 filterList();
                                             }}
                                         >
-                                            <Text style={[modalstyle.ApplyButton, { color: loggedData?.event.PrimaryColor, borderColor: loggedData?.event.PrimaryColor }]}>Apply Filter</Text>
+                                            <Text style={[modalstyle.ApplyButton, { color: loggedData?.event.PrimaryColor, borderColor: loggedData?.event.PrimaryColor }]}>{Translation.getText("Apply Filter", translations, language)}</Text>
                                         </TouchableOpacity>
 
                                     </View>
@@ -365,7 +383,7 @@ export default function Partners() {
                         </View>
                     </View>
                 </ScrollView>
-                <FooterComponent activeTab={"Home"} />
+                <FooterComponent activeTab={"Home"} translations={translations} language={language} />
             </View>
         )
     )

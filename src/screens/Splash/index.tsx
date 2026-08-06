@@ -6,6 +6,9 @@ import { RootStackParamList } from "../AppNavigator";
 import Helpers from "../../../modules/Helpers";
 import ActiveEventModel from "../../../sysmodels/activeEventModel";
 import SplashContentComponent from "../../components/SplashContentComponent";
+import axios from "axios";
+import Translation from "../../../modules/Translation";
+import Globals from "../../../modules/Globals";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'Splash'>;
 
@@ -49,6 +52,31 @@ export default function Splash() {
         }, [])
     );
 
+       const [isArabicApp, setIsArabicApp] = useState<boolean>(false);
+        useEffect(() => {
+            axios.get(`${Globals.API_URL}Generic/IsArabic?codename=${Globals.App_Name}`).then((r: any) => {
+                const response: boolean = r.data;
+                setIsArabicApp(response);
+            })
+        }, []);
+    
+        const [language, setLanguage] = useState<string>("");
+        const [translations, setTranslations] = useState<any[]>([]);
+        useEffect(() => {
+            loadLanguage();
+            loadTranslations();
+        }, []);
+    
+        const loadLanguage = async () => {
+            const lang = await Translation.getLanguage();
+            setLanguage(lang);
+        };
+    
+        const loadTranslations = async () => {
+            const data = await Translation.getTranslations();
+            setTranslations(data);
+        };
+
     return (
         <>
             <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
@@ -60,7 +88,7 @@ export default function Splash() {
                             style={{ flex: 1 }}
                             resizeMode="cover"
                         >
-                            <SplashContentComponent event={event} />
+                            <SplashContentComponent event={event} isArabicApp={isArabicApp} language={language} translations={translations} />
                         </ImageBackground>
                     )
                 }

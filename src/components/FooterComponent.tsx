@@ -17,13 +17,16 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import genericStyle from "../assets/styles/generic";
 import { useSelector } from 'react-redux';
 import { SafeAreaView } from "react-native-safe-area-context";
+import Translation from "../../modules/Translation";
 
 type FooterProps = {
     activeTab?: string;
+    translations?: any;
+    language?: string;
     hideItems?: boolean;
 };
 
-export default function FooterComponent({ activeTab, hideItems = false }: FooterProps) {
+export default function FooterComponent({ activeTab, translations, language = "en-US", hideItems = false }: FooterProps) {
     type NavigationProp = StackNavigationProp<RootStackParamList, "Dashboard">;
 
     const navigation = useNavigation<NavigationProp>();
@@ -178,7 +181,7 @@ export default function FooterComponent({ activeTab, hideItems = false }: Footer
                                                             }
                                                         }}
                                                     >
-                                                        <Text style={styles.footerText}>{item.Name}</Text>
+                                                        <Text style={styles.footerText}>{Translation.getText(item.Name, translations, language)}</Text>
                                                     </TouchableOpacity>
                                                 )
 

@@ -22,6 +22,7 @@ import genericStyle from "../../assets/styles/generic";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import { useDispatch } from "react-redux";
 import { setCurrentChatId, setUnseenChat } from "../../../redux/chatSlice";
+import Translation from "../../../modules/Translation";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'AttendeesDetail'>;
 
@@ -71,6 +72,23 @@ export default function AttendeesDetail() {
         };
         checkLoggedIn();
     }, []);
+
+     const [language, setLanguage] = useState<string>("");
+            const [translations, setTranslations] = useState<any[]>([]);
+            useEffect(() => {
+                loadLanguage();
+                loadTranslations();
+            }, []);
+        
+            const loadLanguage = async () => {
+                const lang = await Translation.getLanguage();
+                setLanguage(lang);
+            };
+        
+            const loadTranslations = async () => {
+                const data = await Translation.getTranslations();
+                setTranslations(data);
+            };
 
     useEffect(() => {
         if (loggedData) {
@@ -179,11 +197,11 @@ export default function AttendeesDetail() {
                                                 height: 25,
                                                 width: 25,
                                             }}
-                                            name={"arrow-back-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                            name={language == "en-US" ? "arrow-back-outline" : "arrow-forward-outline"} size={25} color={loggedData?.event.PrimaryColor} />
                                     </TouchableOpacity>
                                 </View>
 
-                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>Contact Profile</Text>
+                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>{Translation.getText("Contact Profile", translations, language)}</Text>
                             </View>
 
                             <View style={{ paddingHorizontal: 15 }}>
@@ -216,7 +234,7 @@ export default function AttendeesDetail() {
                                                 width: 15,
                                             }}
                                             name={"chatbubble-outline"} size={15} color={Variables.Black} />
-                                        <Text style={[style.editMeetingText]}>Chat</Text>
+                                        <Text style={[style.editMeetingText]}>{Translation.getText("Chat", translations, language)}</Text>
                                     </TouchableOpacity>
 
                                     {
@@ -224,11 +242,11 @@ export default function AttendeesDetail() {
                                             <TouchableOpacity
                                                 onPress={(e) => {
                                                     Alert.alert(
-                                                        "Add Business Contact",
-                                                        "Are you sure you want to add this contact?",
+                                                        Translation.getText("Add Business Contact", translations, language),
+                                                        Translation.getText("Are you sure you want to add this contact?", translations, language),
                                                         [
-                                                            { text: "Cancel", style: "cancel" },
-                                                            { text: "OK", onPress: () => AddContact() },
+                                                            { text: Translation.getText("Cancel", translations, language), style: "cancel" },
+                                                            { text: Translation.getText("OK", translations, language), onPress: () => AddContact() },
                                                         ]
                                                     );
                                                 }}
@@ -240,7 +258,7 @@ export default function AttendeesDetail() {
                                                         width: 15,
                                                     }}
                                                     name={"person-add-outline"} size={15} color={Variables.Black} />
-                                                <Text style={[style.editMeetingText]}>Add Business Contact</Text>
+                                                <Text style={[style.editMeetingText]}>{Translation.getText("Add Business Contact", translations, language)}</Text>
                                             </TouchableOpacity>
                                         )
                                     }
@@ -251,7 +269,7 @@ export default function AttendeesDetail() {
                                     {
                                         profile?.Company && (
                                             <View style={{ borderBottomWidth: 1, borderBottomColor: Variables.TextFieldColor, marginBottom: 20 }}>
-                                                <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Organization</Text>
+                                                <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>{Translation.getText("Organization", translations, language)}</Text>
                                                 <Text style={style.PartnerDetailValue}>{profile?.Company}</Text>
                                             </View>
                                         )
@@ -260,7 +278,7 @@ export default function AttendeesDetail() {
                                     {
                                         profile?.JobTitle && (
                                             <View style={{ borderBottomWidth: 1, borderBottomColor: Variables.TextFieldColor, marginBottom: 20 }}>
-                                                <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Job Title</Text>
+                                                <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>{Translation.getText("Job Title", translations, language)}</Text>
                                                 <Text style={style.PartnerDetailValue}>{profile?.JobTitle}</Text>
                                             </View>
                                         )
@@ -269,7 +287,7 @@ export default function AttendeesDetail() {
                                     {
                                         profile?.Country && (
                                             <View style={{ borderBottomWidth: 1, borderBottomColor: Variables.TextFieldColor, marginBottom: 20 }}>
-                                                <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Country</Text>
+                                                <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>{Translation.getText("Country", translations, language)}</Text>
                                                 <Text style={style.PartnerDetailValue}>{profile?.Country}</Text>
                                             </View>
                                         )
@@ -278,7 +296,7 @@ export default function AttendeesDetail() {
                                     {
                                         profile?.BusinessNature && (
                                             <View style={{ borderBottomWidth: 1, borderBottomColor: Variables.TextFieldColor, marginBottom: 20 }}>
-                                                <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Nature of your business</Text>
+                                                <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>{Translation.getText("Nature of your business", translations, language)}</Text>
                                                 <Text style={style.PartnerDetailValue}>{profile?.BusinessNature?.replaceAll(",", "\n")}</Text>
                                             </View>
                                         )
@@ -287,7 +305,7 @@ export default function AttendeesDetail() {
                                     {
                                         profile?.InterestedIn && (
                                             <View style={{ borderBottomWidth: 1, borderBottomColor: Variables.TextFieldColor, marginBottom: 20 }}>
-                                                <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Interested in</Text>
+                                                <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>{Translation.getText("Interested in", translations, language)}</Text>
                                                 <Text style={style.PartnerDetailValue}>{profile?.InterestedIn?.replaceAll(",", "\n")}</Text>
                                             </View>
                                         )
@@ -296,7 +314,7 @@ export default function AttendeesDetail() {
                                     {
                                         profile?.AccessPackage && (
                                             <View>
-                                                <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Package</Text>
+                                                <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>{Translation.getText("Package", translations, language)}</Text>
                                                 <Text style={[style.PartnerDetailValue, { marginBottom: 0 }]}>{profile?.AccessPackage}</Text>
                                             </View>
                                         )
@@ -305,16 +323,24 @@ export default function AttendeesDetail() {
 
                                 <View style={style.MeetingButtonWrap}>
                                     <TouchableOpacity style={[style.MeetingButton, { backgroundColor: loggedData?.event?.PrimaryColor }]} onPress={(e) => navigation.navigate("CreateMeeting", { id: id })}>
-                                        <Text style={[style.MeetingButtonText]}>Create Meeting Request</Text>
+                                        <Text style={[style.MeetingButtonText]}>{Translation.getText("Create Meeting Request", translations, language)}</Text>
                                     </TouchableOpacity>
                                 </View>
 
                                 {
                                     meetings?.map((p: any, index: number) => {
                                         var date: MyMeetingsViewModel = p;
+                                        var dateLabel;
+                                        if(language == "en-US"){
+                                            dateLabel = agendaFilters?.Days.find((f => f.ItemID.toString() == date.Date))?.Name;
+                                        }
+                                        else{
+                                            dateLabel = agendaFilters?.Days.find((f => f.ItemID.toString() == date.Date))?.ArabicName;
+                                        }
+                                        
                                         return (
                                             <View style={style.partnerCategoryWrap} key={index}>
-                                                <Text style={[style.partnerCategoryText]}>{agendaFilters?.Days.find((f => f.ItemID.toString() == date.Date))?.Name}</Text>
+                                                <Text style={[style.partnerCategoryText]}>{dateLabel}</Text>
 
                                                 {
                                                     date.Meetings.map((p: any, index: number) => {
@@ -365,7 +391,7 @@ export default function AttendeesDetail() {
 
                                                                     {
                                                                         item.UserId == loggedData?.id && (
-                                                                            <Text style={[style.meetingHost, { color: loggedData.event.PrimaryColor }]}>You are the host</Text>
+                                                                            <Text style={[style.meetingHost, { color: loggedData.event.PrimaryColor }]}>{Translation.getText("You are the host", translations, language)}</Text>
                                                                         )
                                                                     }
                                                                 </TouchableOpacity>
@@ -383,7 +409,7 @@ export default function AttendeesDetail() {
                         </View>
                     </View>
                 </ScrollView>
-                <FooterComponent activeTab={"Home"} />
+                <FooterComponent activeTab={"Home"} translations={translations} language={language} />
             </View>
         )
     )

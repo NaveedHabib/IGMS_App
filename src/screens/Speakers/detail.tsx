@@ -19,6 +19,7 @@ import genericStyle from "../../assets/styles/generic";
 import Variables from "../../../modules/Variables";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import SpeakerDetailSkeleton from "./detailskeleton";
+import Translation from "../../../modules/Translation";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'SpeakersDetail'>;
 
@@ -59,13 +60,30 @@ export default function SpeakersDetail() {
         checkLoggedIn();
     }, []);
 
+    const [language, setLanguage] = useState<string>("");
+    const [translations, setTranslations] = useState<any[]>([]);
     useEffect(() => {
-        if (loggedData) {
+        loadLanguage();
+        loadTranslations();
+    }, []);
+
+    const loadLanguage = async () => {
+        const lang = await Translation.getLanguage();
+        setLanguage(lang);
+    };
+
+    const loadTranslations = async () => {
+        const data = await Translation.getTranslations();
+        setTranslations(data);
+    };
+
+    useEffect(() => {
+        if (loggedData && language) {
             MyBookmarks();
             GetSpeakerDetail();
             SpeakerSessions();
         }
-    }, [loggedData]);
+    }, [loggedData, language]);
 
     function GetSpeakerDetail() {
         axios.get(`${Globals.Speakers_API_URL}website/GetSpeakerDetail?RegisterFormId=${id}`).then((r: any) => {
@@ -76,7 +94,7 @@ export default function SpeakersDetail() {
     }
 
     function SpeakerSessions() {
-        axios.get(`${Globals.Speakers_API_URL}website/SpeakerSessions?RegisterFormId=${id}&EventId=${loggedData?.event?.EventId}`).then((r: any) => {
+        axios.get(`${Globals.Speakers_API_URL}website/SpeakerSessions?RegisterFormId=${id}&EventId=${loggedData?.event?.EventId}&language=${language}`).then((r: any) => {
             const response: Array<SpeakerSessionsViewModel> = r.data;
             setSpeakerSessions(response);
         })
@@ -143,7 +161,7 @@ export default function SpeakersDetail() {
                                                 height: 25,
                                                 width: 25,
                                             }}
-                                            name={"arrow-back-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                            name={language == "en-US" ? "arrow-back-outline" : "arrow-forward-outline"} size={25} color={loggedData?.event.PrimaryColor} />
                                     </TouchableOpacity>
                                 </View>
 
@@ -155,7 +173,7 @@ export default function SpeakersDetail() {
                                 {
                                     RoundImage(partner?.Image, `${partner?.FirstName} ${partner?.LastName}`)
                                 }
-                                <Text style={[style.PartnerDetailHeading, {color: loggedData?.event.DetailPageHeadingColor}]}>{partner?.FirstName} {partner?.LastName}</Text>
+                                <Text style={[style.PartnerDetailHeading, { color: loggedData?.event.DetailPageHeadingColor }]}>{partner?.FirstName} {partner?.LastName}</Text>
                                 <Text style={[style.PartnerDetailSubHeading, { color: loggedData?.event.DetailPageSubHeadingColor }]}>{partner?.Designation} - {partner?.Company}</Text>
                             </View>
                         </ImageBackground>
@@ -165,7 +183,7 @@ export default function SpeakersDetail() {
                                 {
                                     partner?.Profile && (
                                         <View style={{ marginBottom: 20 }}>
-                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Profile</Text>
+                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>{Translation.getText("Profile", translations, language)}</Text>
                                             <Text style={style.PartnerDetailValue}>{partner?.Profile}</Text>
                                         </View>
                                     )
@@ -174,7 +192,7 @@ export default function SpeakersDetail() {
                                 {
                                     speakerSessions && speakerSessions?.length > 0 && (
                                         <View>
-                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Sessions</Text>
+                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>{Translation.getText("Sessions", translations, language)}</Text>
                                             {
                                                 speakerSessions?.map((p: any, index: number) => {
                                                     var date: SpeakerSessionsViewModel = p;
@@ -191,8 +209,8 @@ export default function SpeakersDetail() {
                                                                         <TouchableOpacity key={`session-${index}`} onPress={(e) => navigation.navigate("AgendaDetail", { id: item.ItemID.toString() })}>
                                                                             <View style={style.AgendaContentWrap}>
                                                                                 <View>
-                                                                                    <Text style={[style.AgendaContentTime]}>{Helpers.agendaTimeFormat(item.StartTime)}</Text>
-                                                                                    <Text style={[style.AgendaContentTime]}>{Helpers.agendaTimeFormat(item.EndTime)}</Text>
+                                                                                    <Text style={[style.AgendaContentTime]}>{Helpers.agendaTimeFormat(item.StartTime, language)}</Text>
+                                                                                    <Text style={[style.AgendaContentTime]}>{Helpers.agendaTimeFormat(item.EndTime, language)}</Text>
                                                                                 </View>
                                                                                 <View style={{ flex: 1, borderLeftWidth: 1, borderColor: Variables.TextFieldColor, paddingLeft: 15 }}>
                                                                                     {
@@ -241,7 +259,7 @@ export default function SpeakersDetail() {
                         </View>
                     </View>
                 </ScrollView>
-                <FooterComponent activeTab={"Home"} />
+                <FooterComponent activeTab={"Home"} translations={translations} language={language} />
             </View>
         )
     )

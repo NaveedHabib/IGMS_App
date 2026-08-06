@@ -21,6 +21,7 @@ import { RegistrantsListViewModel, RegistrantViewModel } from "../../../sysmodel
 import DashboardSkeleton from "./skeleton";
 import { EventItemModel } from "../../../sysmodels/activeEventModel";
 import { AgendaFiltersModel, AgendaModel } from "../../../sysmodels/AgendaModel";
+import Translation from "../../../modules/Translation";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'Dashboard'>;
 
@@ -65,6 +66,23 @@ export default function Dashboard() {
     checkLoggedIn();
   }, []);
 
+  const [language, setLanguage] = useState<string>("");
+  const [translations, setTranslations] = useState<any[]>([]);
+  useEffect(() => {
+    loadLanguage();
+    loadTranslations();
+  }, []);
+
+  const loadLanguage = async () => {
+    const lang = await Translation.getLanguage();
+    setLanguage(lang);
+  };
+
+  const loadTranslations = async () => {
+    const data = await Translation.getTranslations();
+    setTranslations(data);
+  };
+
   useEffect(() => {
     if (!loggedData) return; // only run if eventId is set
 
@@ -83,7 +101,7 @@ export default function Dashboard() {
       setTabSelected(findTabItems[0].Link);
     }
 
-    axios.get(`${Globals.Speakers_API_URL}website/agenda?EventId=${loggedData?.event?.EventId}&Featured=${true}`).then((r: any) => {
+    axios.get(`${Globals.Speakers_API_URL}website/agenda?EventId=${loggedData?.event?.EventId}&language=${language}&Featured=${true}`).then((r: any) => {
       var response: Array<AgendaModel> = r.data;
 
       setAgendaData(response);
@@ -129,7 +147,7 @@ export default function Dashboard() {
                   loggedData?.event?.Banner && (
                     <View style={style.BannerWrap}>
                       <Image
-                        source={{ uri: loggedData?.event.Banner }}
+                        source={{ uri: Translation.getText(loggedData?.event.Banner, translations, language) }}
                         style={{
                           width: "100%",
                           aspectRatio: ratio,   // auto height based on actual image
@@ -145,7 +163,7 @@ export default function Dashboard() {
                   loggedData?.event.AboutBackground && (
                     <View style={{ paddingHorizontal: 15, marginTop: 25 }}>
                       <ImageBackground
-                        source={{ uri: loggedData?.event.AboutBackground }}
+                        source={{ uri: Translation.getText(loggedData?.event.AboutBackground, translations, language) }}
                         style={{
                           width: "100%",
                           minHeight: loggedData?.event.AboutText ? undefined : 200,
@@ -160,14 +178,14 @@ export default function Dashboard() {
                           {
                             loggedData.event.AboutImage && (
                               <Image
-                                source={{ uri: loggedData.event.AboutImage }}
+                                source={{ uri: Translation.getText(loggedData?.event.AboutImage, translations, language) }}
                                 style={{ width: 100, height: 100, borderRadius: 15 }}
                               />
                             )
                           }
                           {
                             loggedData.event.AboutText && (
-                              <Text style={{ fontSize: Variables.SmallTextSize, flex: 1, color: loggedData.event.AboutTextColor }}>{loggedData.event.AboutText}</Text>
+                              <Text style={{ fontSize: Variables.SmallTextSize, flex: 1, color: loggedData.event.AboutTextColor }}>{Translation.getText(loggedData.event.AboutText, translations, language)}</Text>
                             )
                           }
                         </View>
@@ -180,7 +198,7 @@ export default function Dashboard() {
                   speakers && speakers?.length > 0 && (
                     <View style={{ marginTop: 25 }}>
                       <ImageBackground
-                        source={{ uri: loggedData?.event.FeaturedSpeakersBackground }}
+                        source={{ uri: Translation.getText(loggedData?.event.FeaturedSpeakersBackground, translations, language) }}
                         style={{
                           width: "100%",
                           justifyContent: "center",
@@ -189,7 +207,7 @@ export default function Dashboard() {
                         resizeMode="cover"
                       >
                         <View style={{ paddingLeft: 20, paddingVertical: 30 }}>
-                          <Text style={{ color: loggedData?.event.FeaturedSpeakersHeadingColor, fontSize: Variables.SemiBigTextSize, marginBottom: 10, fontWeight: 600, }}>Featured Speakers</Text>
+                          <Text style={{ color: loggedData?.event.FeaturedSpeakersHeadingColor, fontSize: Variables.SemiBigTextSize, marginBottom: 10, fontWeight: 600, }}>{Translation.getText("Featured Speakers", translations, language)}</Text>
 
                           <ScrollView
                             horizontal
@@ -222,7 +240,7 @@ export default function Dashboard() {
                             onPress={(e) => {
                               navigation.navigate("Speakers")
                             }}>
-                            <Text style={[genericStyle.btn, { backgroundColor: Variables.White, color: loggedData?.event.PrimaryColor }]}>View All Speakers</Text>
+                            <Text style={[genericStyle.btn, { backgroundColor: Variables.White, color: loggedData?.event.PrimaryColor }]}>{Translation.getText("View All Speakers", translations, language)}</Text>
                           </TouchableOpacity>
                         </View>
 
@@ -238,7 +256,7 @@ export default function Dashboard() {
                       <View style={{ paddingHorizontal: 15, marginTop: 25 }}>
                         {
                           eventTabs.length == 1 && (
-                            <Text style={{ color: loggedData?.event.PrimaryColor, fontSize: Variables.SemiBigTextSize, fontWeight: 600, }}>{eventTabs[0].Name}</Text>
+                            <Text style={{ color: loggedData?.event.PrimaryColor, fontSize: Variables.SemiBigTextSize, fontWeight: 600, }}>{Translation.getText(eventTabs[0].Name, translations, language)}</Text>
                           )
                         }
 
@@ -259,7 +277,12 @@ export default function Dashboard() {
                                         setTabSelected(item.Link);
                                       }}
                                     >
-                                      <Text style={[genericStyle.tab, { backgroundColor: tabSelected == item.Link ? loggedData?.event.PrimaryColor : loggedData?.event.PrimaryColorOpacity }]}>{item.Name}</Text>
+                                      <Text
+                                        style={[genericStyle.tab, {
+                                          backgroundColor: tabSelected == item.Link ? loggedData?.event.PrimaryColor : "#f5f5f5",
+                                          color: tabSelected == item.Link ? "#fff" : "#666",
+                                        }]}
+                                      >{Translation.getText(item.Name, translations, language)}</Text>
                                     </TouchableOpacity>
                                   )
                                 })
@@ -286,7 +309,7 @@ export default function Dashboard() {
                                           setTabSelected(item.Link);
                                         }}
                                       >
-                                        <Text style={[genericStyle.tab, { backgroundColor: tabSelected == item.Link ? loggedData?.event.PrimaryColor : loggedData?.event.PrimaryColorOpacity }]}>{item.Name}</Text>
+                                        <Text style={[genericStyle.tab, { backgroundColor: tabSelected == item.Link ? loggedData?.event.PrimaryColor : loggedData?.event.PrimaryColorOpacity }]}>{Translation.getText(item.Name, translations, language)}</Text>
                                       </TouchableOpacity>
                                     )
                                   })
@@ -344,7 +367,7 @@ export default function Dashboard() {
                                 onPress={(e) => {
                                   navigation.navigate("Partners")
                                 }}>
-                                <Text style={[genericStyle.btn, { backgroundColor: loggedData?.event.PrimaryColor, color: Variables.White }]}>View All Partners</Text>
+                                <Text style={[genericStyle.btn, { backgroundColor: loggedData?.event.PrimaryColor, color: Variables.White }]}>{Translation.getText("View All Partners", translations, language)}</Text>
                               </TouchableOpacity>
                             </View>
                           )
@@ -398,7 +421,7 @@ export default function Dashboard() {
                                 onPress={(e) => {
                                   navigation.navigate("Sponsors")
                                 }}>
-                                <Text style={[genericStyle.btn, { backgroundColor: loggedData?.event.PrimaryColor, color: Variables.White }]}>View All Sponsors</Text>
+                                <Text style={[genericStyle.btn, { backgroundColor: loggedData?.event.PrimaryColor, color: Variables.White }]}>{Translation.getText("View All Sponsors", translations, language)}</Text>
                               </TouchableOpacity>
                             </View>
                           )
@@ -447,7 +470,7 @@ export default function Dashboard() {
                                 onPress={(e) => {
                                   navigation.navigate("Exhibitors")
                                 }}>
-                                <Text style={[genericStyle.btn, { backgroundColor: loggedData?.event.PrimaryColor, color: Variables.White }]}>View All Exhibitors</Text>
+                                <Text style={[genericStyle.btn, { backgroundColor: loggedData?.event.PrimaryColor, color: Variables.White }]}>{Translation.getText("View All Exhibitors", translations, language)}</Text>
                               </TouchableOpacity>
                             </View>
                           )
@@ -461,7 +484,7 @@ export default function Dashboard() {
                   AgendaData && AgendaData?.length > 0 && (
                     <View style={{ marginTop: 25 }}>
                       <View style={{ paddingLeft: 20 }}>
-                        <Text style={{ color: loggedData?.event.PrimaryColor, fontSize: Variables.SemiBigTextSize, marginBottom: 10, fontWeight: 600, }}>Featured Sessions</Text>
+                        <Text style={{ color: loggedData?.event.PrimaryColor, fontSize: Variables.SemiBigTextSize, marginBottom: 10, fontWeight: 600, }}>{Translation.getText("Featured Sessions", translations, language)}</Text>
                         <ScrollView
                           horizontal
                           showsHorizontalScrollIndicator={false}
@@ -520,7 +543,7 @@ export default function Dashboard() {
                                                 <Text
                                                   numberOfLines={1}
                                                   ellipsizeMode="tail"
-                                                  style={{ fontSize: Variables.SmallTextSize, fontWeight: 600, }}>+ {item.Speakers.length - 1} Speakers</Text>
+                                                  style={{ fontSize: Variables.SmallTextSize, fontWeight: 600, }}>+ {item.Speakers.length - 1} {Translation.getText("Speakers", translations, language)}</Text>
                                               )
                                             }
 
@@ -543,7 +566,7 @@ export default function Dashboard() {
                                         style={[{
                                           fontSize: Variables.SmallTextSize,
                                           marginBottom: 5,
-                                        }]}>{Helpers.dateFormat(item.Date.toString())}</Text>
+                                        }]}>{Helpers.dateFormat(item.Date.toString(), language)}</Text>
 
                                       <View
                                         style={{
@@ -554,7 +577,7 @@ export default function Dashboard() {
 
                                       <Text style={{
                                         fontSize: Variables.SmallTextSize,
-                                      }}>{Helpers.agendaTimeFormat(item.StartTime)} - {Helpers.agendaTimeFormat(item.EndTime)}</Text>
+                                      }}>{Helpers.agendaTimeFormat(item.StartTime, language)} - {Helpers.agendaTimeFormat(item.EndTime, language)}</Text>
                                     </View>
 
                                   </TouchableOpacity>
@@ -580,15 +603,15 @@ export default function Dashboard() {
                   >
 
                     <View style={{ paddingLeft: 20, paddingVertical: 30 }}>
-                      <Text style={{ color: loggedData?.event.MatchmakingHeadingColor, fontSize: Variables.SemiBigTextSize, fontWeight: 600 }}>Matchmaking</Text>
+                      <Text style={{ color: loggedData?.event.MatchmakingHeadingColor, fontSize: Variables.SemiBigTextSize, fontWeight: 600 }}>{Translation.getText("Matchmaking", translations, language)}</Text>
 
-                      <Text style={{ color: loggedData?.event.MatchmakingSubHeadingColor, fontSize: Variables.BigTextSize, fontWeight: 600 }}>{loggedData?.event.MatchmakingSubHeading}</Text>
+                      <Text style={{ color: loggedData?.event.MatchmakingSubHeadingColor, fontSize: Variables.BigTextSize, fontWeight: 600 }}>{Translation.getText(loggedData?.event.MatchmakingSubHeading, translations, language)}</Text>
 
                       <TouchableOpacity style={{ marginTop: 20, flexDirection: "row" }}
                         onPress={(e) => {
                           navigation.navigate("Attendees")
                         }}>
-                        <Text style={[genericStyle.btn, { backgroundColor: Variables.White, color: loggedData?.event.PrimaryColor }]}>View Matches</Text>
+                        <Text style={[genericStyle.btn, { backgroundColor: Variables.White, color: loggedData?.event.PrimaryColor }]}>{Translation.getText("View Matches", translations, language)}</Text>
                       </TouchableOpacity>
                     </View>
 
@@ -597,7 +620,7 @@ export default function Dashboard() {
               </View>
             </View>
           </ScrollView>
-          <FooterComponent activeTab={"Home"} />
+          <FooterComponent activeTab={"Home"} translations={translations} language={language} />
         </View>
       </>
     )

@@ -13,6 +13,7 @@ import HeaderComponent from "../../components/HeaderComponent";
 import SplashContentComponent from "../../components/SplashContentComponent";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { SafeAreaView } from "react-native-safe-area-context";
+import Translation from "../../../modules/Translation";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'Login'>;
 
@@ -42,6 +43,31 @@ export default function Login() {
             checkLoggedIn();
         }, [])
     );
+
+      const [isArabicApp, setIsArabicApp] = useState<boolean>(false);
+    useEffect(() => {
+        axios.get(`${Globals.API_URL}Generic/IsArabic?codename=${Globals.App_Name}`).then((r: any) => {
+            const response: boolean = r.data;
+            setIsArabicApp(response);
+        })
+    }, []);
+
+    const [language, setLanguage] = useState<string>("");
+    const [translations, setTranslations] = useState<any[]>([]);
+    useEffect(() => {
+        loadLanguage();
+        loadTranslations();
+    }, []);
+
+    const loadLanguage = async () => {
+        const lang = await Translation.getLanguage();
+        setLanguage(lang);
+    };
+
+    const loadTranslations = async () => {
+        const data = await Translation.getTranslations();
+        setTranslations(data);
+    };
 
     const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
 
@@ -103,7 +129,7 @@ export default function Login() {
             <View style={{ flex: 1 }}>
                 {
                     ActiveEvents && ActiveEvents?.length > 1 && (
-                        <HeaderComponent heading={"Active Events"} />
+                        <HeaderComponent heading={"Active Events"} isArabicApp={isArabicApp} language={language} translations={translations} />
                     )
                 }
                 {
@@ -113,24 +139,22 @@ export default function Login() {
                             style={{ flex: 1 }}
                             resizeMode="cover"
                         >
-
-
                             <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : isKeyboardOpen? "padding": undefined} style={{ flex: 1 }}>
                                 <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
 
                                     <View style={[ { flex: 1 }]}>
 
-                                        <SplashContentComponent event={event} />
+                                        <SplashContentComponent event={event} isArabicApp={isArabicApp} language={language} translations={translations} />
 
                                         <SafeAreaView edges={['bottom']} style={styles.loginFormWrapper}>
-                                            <Text style={styles.loginFormLabel}>Login with your registered email</Text>
+                                            <Text style={styles.loginFormLabel}>{Translation.getText("Login with your registered email", translations, language)}</Text>
                                             <View style={{ marginBottom: 20 }}>
                                                 <TextInput
                                                     value={email}
                                                     onChangeText={setEmail}
                                                     style={styles.loginFormInput}
                                                     keyboardType="email-address"
-                                                    placeholder="Enter your email address"
+                                                    placeholder={Translation.getText("Enter your email address", translations, language)}
                                                     autoCapitalize="none"
                                                     placeholderTextColor={Variables.PlaceHolderColor}
                                                 />
@@ -143,7 +167,7 @@ export default function Login() {
                                                                     onPress={(e) => {
                                                                         Linking.openURL(event.RegistrationLink)
                                                                     }}
-                                                                ><Text style={{ color: event?.PrimaryColor, paddingHorizontal: 10, }}>Click here to register.</Text>
+                                                                ><Text style={{ color: event?.PrimaryColor, paddingHorizontal: 10, }}>{Translation.getText("Click here to register.", translations, language)}</Text>
                                                                 </TouchableOpacity>
                                                             )
                                                         }
@@ -155,7 +179,7 @@ export default function Login() {
                                                 disabled={loading}
                                                 style={[styles.loginFormSubmit, { backgroundColor: event?.PrimaryColor, opacity: loading ? 0.7 : 1 }]}
                                             >
-                                                {loading ? <ActivityIndicator color={Variables.White} /> : <Text style={{ color: Variables.White, textAlign: "center" }}>Continue</Text>}
+                                                {loading ? <ActivityIndicator color={Variables.White} /> : <Text style={{ color: Variables.White, textAlign: "center" }}>{Translation.getText("Continue", translations, language)}</Text>}
                                             </TouchableOpacity>
                                         </SafeAreaView>
                                     </View>

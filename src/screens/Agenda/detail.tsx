@@ -18,6 +18,7 @@ import Variables from "../../../modules/Variables";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import AgendaSkeleton from "./skeleton";
 import { RoundImage } from "../../components/ImageComponent";
+import Translation from "../../../modules/Translation";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'AgendaDetail'>;
 
@@ -56,14 +57,31 @@ export default function AgendaDetail() {
         checkLoggedIn();
     }, []);
 
+    const [language, setLanguage] = useState<string>("");
+    const [translations, setTranslations] = useState<any[]>([]);
     useEffect(() => {
-        if (loggedData) {
+        loadLanguage();
+        loadTranslations();
+    }, []);
+
+    const loadLanguage = async () => {
+        const lang = await Translation.getLanguage();
+        setLanguage(lang);
+    };
+
+    const loadTranslations = async () => {
+        const data = await Translation.getTranslations();
+        setTranslations(data);
+    };
+
+    useEffect(() => {
+        if (loggedData && language) {
             GetAgenda();
         }
-    }, [loggedData]);
+    }, [loggedData, language]);
 
     function GetAgenda() {
-        axios.get(`${Globals.Speakers_API_URL}website/Session?SessionId=${id}`).then((r: any) => {
+        axios.get(`${Globals.Speakers_API_URL}website/Session?SessionId=${id}&language=${language}`).then((r: any) => {
             const response: AgendaModel = r.data;
             setSession(response);
             setLoading(false);
@@ -116,7 +134,7 @@ export default function AgendaDetail() {
                                                 height: 25,
                                                 width: 25,
                                             }}
-                                            name={"arrow-back-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                            name={language == "en-US" ? "arrow-back-outline" : "arrow-forward-outline"} size={25} color={loggedData?.event.PrimaryColor} />
                                     </TouchableOpacity>
                                 </View>
 
@@ -146,8 +164,8 @@ export default function AgendaDetail() {
                                                     }}
                                                     name={"time-outline"} size={30} color={loggedData?.event.PrimaryColor} />
 
-                                                <Text style={{ textAlign: "center" }}>{Helpers.agendaTimeFormat(sessionData.StartTime)}</Text>
-                                                <Text style={{ textAlign: "center" }}>{Helpers.agendaTimeFormat(sessionData.EndTime)}</Text>
+                                                <Text style={{ textAlign: "center" }}>{Helpers.agendaTimeFormat(sessionData.StartTime, language)}</Text>
+                                                <Text style={{ textAlign: "center" }}>{Helpers.agendaTimeFormat(sessionData.EndTime, language)}</Text>
                                             </View>
 
                                             <View style={{
@@ -162,7 +180,7 @@ export default function AgendaDetail() {
                                                     }}
                                                     name={"calendar-clear-outline"} size={30} color={loggedData?.event.PrimaryColor} />
 
-                                                <Text style={{ textAlign: "center" }}>{Helpers.dateFormat(sessionData.Date.toString())}</Text>
+                                                <Text style={{ textAlign: "center" }}>{Helpers.dateFormat(sessionData.Date.toString(), language)}</Text>
                                             </View>
 
                                             <View style={{
@@ -186,7 +204,7 @@ export default function AgendaDetail() {
                                 {
                                     sessionData?.Description && (
                                         <View style={{ marginBottom: 20 }}>
-                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>About The Session</Text>
+                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>{Translation.getText("About The Session", translations, language)}</Text>
 
                                             <RenderHTML
                                                 contentWidth={width}
@@ -211,7 +229,7 @@ export default function AgendaDetail() {
                                     sessionData?.Speakers && (
                                         sessionData.Speakers.length > 0 && (
                                             <View style={{ marginBottom: 20 }}>
-                                                <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Speakers</Text>
+                                                <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>{Translation.getText("Speakers", translations, language)}</Text>
 
                                                 {
                                                     sessionData.Speakers.map((s: any, index: number) => {
@@ -245,7 +263,8 @@ export default function AgendaDetail() {
                                                                                 height: 25,
                                                                                 width: 25,
                                                                             }}
-                                                                            name={"arrow-forward-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                                                            name={language == "en-US" ? "arrow-forward-outline" : "arrow-back-outline"}
+                                                                            size={25} color={loggedData?.event.PrimaryColor} />
                                                                     </View>
                                                                 </View>
                                                             </TouchableOpacity>
@@ -263,7 +282,7 @@ export default function AgendaDetail() {
 
                     </View>
                 </ScrollView>
-                <FooterComponent activeTab={"Agenda"} />
+                <FooterComponent activeTab={"Agenda"} translations={translations} language={language} />
             </View>
         )
     )

@@ -103,24 +103,48 @@ export default class Helpers {
         return date;
     }
 
-    static agendaTimeFormat = (time: string): string => {
-        const [hours, minutes] = time.split(":");
-        const h = Number(hours);
+    // static agendaTimeFormat = (time: string): string => {
+    //     const [hours, minutes] = time.split(":");
+    //     const h = Number(hours);
 
-        const ampm = h >= 12 ? "pm" : "am";
-        const formattedHour = h % 12 || 12;
+    //     const ampm = h >= 12 ? "pm" : "am";
+    //     const formattedHour = h % 12 || 12;
 
-        return `${formattedHour}:${minutes} ${ampm}`;
+    //     return `${formattedHour}:${minutes} ${ampm}`;
+    // }
+
+    static agendaTimeFormat = (
+    time: string,
+    language: string
+): string => {
+    const [hours, minutes] = time.split(":");
+    const h = Number(hours);
+
+    const isArabic = language.startsWith("ar");
+    const ampm = h >= 12
+        ? (isArabic ? "م" : "PM")
+        : (isArabic ? "ص" : "AM");
+
+    const formattedHour = h % 12 || 12;
+
+    return `${formattedHour}:${minutes} ${ampm}`;
+};
+
+  static dateFormat = (
+    dateStr: string,
+    language: string
+): string => {
+    if(language == "en-US"){
+        language = "en-GB";
     }
+    const date = new Date(dateStr);
 
-    static dateFormat = (dateStr: string): string => {
-        const date = new Date(dateStr);
-        return date.toLocaleDateString("en-GB", {
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-        });
-    }
+    return date.toLocaleDateString(language, {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+    });
+};
 
     // static fullDateTimeFormat = (dateStr: Date | string): string => {
     //     const date = new Date(dateStr); // auto converts UTC to device local
@@ -144,54 +168,54 @@ export default class Helpers {
     // };
 
     static fullDateTimeFormat = (dateStr: Date | string): string => {
-    const date = new Date(dateStr); // auto converts UTC to device local
-    const now = new Date();
+        const date = new Date(dateStr); // auto converts UTC to device local
+        const now = new Date();
 
-    // Remove time part for accurate day comparison
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const target = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        // Remove time part for accurate day comparison
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const target = new Date(date.getFullYear(), date.getMonth(), date.getDate());
 
-    const diffInMs = today.getTime() - target.getTime();
-    const diffInDays = Math.floor(diffInMs / (1000 * 60 * 60 * 24));
+        const diffInMs = today.getTime() - target.getTime();
+        const diffInDays = Math.floor(diffInMs / (1000 * 60 * 60 * 24));
 
-    const timeOptions: Intl.DateTimeFormatOptions = {
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: true,
+        const timeOptions: Intl.DateTimeFormatOptions = {
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: true,
+        };
+
+        const formattedTime = date
+            .toLocaleTimeString([], timeOptions)
+            .toLowerCase();
+
+        // Today
+        if (diffInDays === 0) {
+            return `${formattedTime}`;
+        }
+
+        // Yesterday
+        if (diffInDays === 1) {
+            return `Yesterday, ${formattedTime}`;
+        }
+
+        // 2–4 days ago → show day name
+        if (diffInDays >= 2 && diffInDays <= 4) {
+            const dayName = date.toLocaleDateString("en-GB", { weekday: "long" });
+            return `${dayName}, ${formattedTime}`;
+        }
+
+        // Default format
+        const dateOptions: Intl.DateTimeFormatOptions = {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+        };
+
+        const formattedDate = date.toLocaleDateString("en-GB", dateOptions);
+
+        return `${formattedDate}, ${formattedTime}`;
     };
 
-    const formattedTime = date
-        .toLocaleTimeString([], timeOptions)
-        .toLowerCase();
-
-    // Today
-    if (diffInDays === 0) {
-        return `${formattedTime}`;
-    }
-
-    // Yesterday
-    if (diffInDays === 1) {
-        return `Yesterday, ${formattedTime}`;
-    }
-
-    // 2–4 days ago → show day name
-    if (diffInDays >= 2 && diffInDays <= 4) {
-        const dayName = date.toLocaleDateString("en-GB", { weekday: "long" });
-        return `${dayName}, ${formattedTime}`;
-    }
-
-    // Default format
-    const dateOptions: Intl.DateTimeFormatOptions = {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-    };
-
-    const formattedDate = date.toLocaleDateString("en-GB", dateOptions);
-
-    return `${formattedDate}, ${formattedTime}`;
-};
-    
     static formatTime = (d: string): string => {
         if (d.includes("T")) {
             const date = new Date(d);

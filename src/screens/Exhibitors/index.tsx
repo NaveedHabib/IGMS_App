@@ -18,6 +18,7 @@ import genericStyle from "../../assets/styles/generic";
 import ExhibitorListSkeleton from "./listskeleton";
 import Variables from "../../../modules/Variables";
 import Ionicons from "react-native-vector-icons/Ionicons";
+import Translation from "../../../modules/Translation";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'Exhibitors'>;
 
@@ -54,6 +55,23 @@ export default function Exhibitors() {
         };
         checkLoggedIn();
     }, []);
+
+     const [language, setLanguage] = useState<string>("");
+        const [translations, setTranslations] = useState<any[]>([]);
+        useEffect(() => {
+            loadLanguage();
+            loadTranslations();
+        }, []);
+    
+        const loadLanguage = async () => {
+            const lang = await Translation.getLanguage();
+            setLanguage(lang);
+        };
+    
+        const loadTranslations = async () => {
+            const data = await Translation.getTranslations();
+            setTranslations(data);
+        };
 
     useEffect(() => {
         if (loggedData) {
@@ -139,11 +157,11 @@ export default function Exhibitors() {
                                                 height: 25,
                                                 width: 25,
                                             }}
-                                            name={"arrow-back-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                            name={language == "en-US" ? "arrow-back-outline" : "arrow-forward-outline"} size={25} color={loggedData?.event.PrimaryColor} />
                                     </TouchableOpacity>
                                 </View>
 
-                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>Exhibitors</Text>
+                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>{Translation.getText("Exhibitors", translations, language)}</Text>
                             </View>
 
                             <View style={{ paddingHorizontal: 15 }}>
@@ -177,7 +195,7 @@ export default function Exhibitors() {
                                         value={keySearch}
                                         onChangeText={setKeySearch}
                                         style={style.PageFilterField}
-                                        placeholder="Search..."
+                                        placeholder={`${Translation.getText("Search", translations, language)}...`}
                                         placeholderTextColor={Variables.PlaceHolderColor}
                                     />
 
@@ -188,7 +206,7 @@ export default function Exhibitors() {
                                             Keyboard.dismiss();
                                             filterList();
                                         }}>
-                                        {btnLoading ? <ActivityIndicator color={Variables.White} /> : <Text style={{ color: Variables.White, textAlign: "center" }}>Search</Text>}
+                                        {btnLoading ? <ActivityIndicator color={Variables.White} /> : <Text style={{ color: Variables.White, textAlign: "center" }}>{Translation.getText("Search", translations, language)}</Text>}
                                     </TouchableOpacity>
                                 </View>
                             </View>
@@ -232,7 +250,7 @@ export default function Exhibitors() {
                         </View>
                     </View>
                 </ScrollView>
-                <FooterComponent activeTab={"Home"} />
+                <FooterComponent activeTab={"Home"} translations={translations} language={language} />
             </View>
         )
     )

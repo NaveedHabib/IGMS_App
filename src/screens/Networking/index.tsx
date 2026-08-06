@@ -20,6 +20,7 @@ import loginModel from "../../../sysmodels/loginModel";
 import genericStyle from "../../assets/styles/generic";
 import AttendeesListSkeleton from "../Attendees/listskeleton";
 import Ionicons from "react-native-vector-icons/Ionicons";
+import Translation from "../../../modules/Translation";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'Networking'>;
 
@@ -69,6 +70,23 @@ export default function Networking() {
         };
         checkLoggedIn();
     }, []);
+
+      const [language, setLanguage] = useState<string>("");
+                const [translations, setTranslations] = useState<any[]>([]);
+                useEffect(() => {
+                    loadLanguage();
+                    loadTranslations();
+                }, []);
+            
+                const loadLanguage = async () => {
+                    const lang = await Translation.getLanguage();
+                    setLanguage(lang);
+                };
+            
+                const loadTranslations = async () => {
+                    const data = await Translation.getTranslations();
+                    setTranslations(data);
+                };
 
     useEffect(() => {
         if (loggedData) {
@@ -175,11 +193,11 @@ export default function Networking() {
                                                 height: 25,
                                                 width: 25,
                                             }}
-                                            name={"arrow-back-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                            name={language == "en-US" ? "arrow-back-outline" : "arrow-forward-outline"} size={25} color={loggedData?.event.PrimaryColor} />
                                     </TouchableOpacity>
                                 </View>
 
-                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>My Schedule</Text>
+                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>{Translation.getText("My Schedule", translations, language)}</Text>
                             </View>
 
                             <View style={{ paddingHorizontal: 15 }}>
@@ -199,7 +217,13 @@ export default function Networking() {
                                             setTab("meetings");
                                         }}
                                     >
-                                        <Text style={[genericStyle.tab, { textAlign: "center", backgroundColor: tab == "meetings" ? loggedData?.event.PrimaryColor : loggedData?.event.PrimaryColorOpacity }]}>Meetings</Text>
+                                        <Text 
+                                        style={[genericStyle.tab, { 
+                                            textAlign: "center", 
+                                            backgroundColor: tab == "meetings" ? loggedData?.event.PrimaryColor : "#f5f5f5",
+                                            color: tab == "meetings" ? "#fff" : "#666",
+                                            }]}
+                                            >{Translation.getText("Meetings", translations, language)}</Text>
                                     </TouchableOpacity>
 
                                     <TouchableOpacity style={{ flex: 1, marginRight: 5 }}
@@ -207,7 +231,10 @@ export default function Networking() {
                                             setTab("workshops");
                                         }}
                                     >
-                                        <Text style={[genericStyle.tab, { textAlign: "center", backgroundColor: tab == "workshops" ? loggedData?.event.PrimaryColor : loggedData?.event.PrimaryColorOpacity }]}>Sessions</Text>
+                                        <Text style={[genericStyle.tab, { textAlign: "center", 
+                                              backgroundColor: tab == "workshops" ? loggedData?.event.PrimaryColor : "#f5f5f5",
+                                            color: tab == "workshops" ? "#fff" : "#666",
+                                             }]}>{Translation.getText("Sessions", translations, language)}</Text>
                                     </TouchableOpacity>
                                 </View>
 
@@ -226,7 +253,7 @@ export default function Networking() {
                                                     return (
                                                         <View style={style.partnerCategoryWrap} key={`date-${index}`}>
                                                             <Text style={style.partnerCategoryText}>
-                                                                {day.Name}
+                                                                {language == "en-US"?day.Name: day.ArabicName}
                                                             </Text>
 
                                                             {
@@ -278,7 +305,7 @@ export default function Networking() {
 
                                                                                 {
                                                                                     item.UserId == loggedData?.id && (
-                                                                                        <Text style={[style.meetingHost, { color: loggedData.event.PrimaryColor }]}>You are the host</Text>
+                                                                                        <Text style={[style.meetingHost, { color: loggedData.event.PrimaryColor }]}>{Translation.getText("You are the host", translations, language)}</Text>
                                                                                     )
                                                                                 }
                                                                             </TouchableOpacity>
@@ -316,7 +343,7 @@ export default function Networking() {
                                                     return (
                                                         <View style={style.partnerCategoryWrap} key={`date-${index}`}>
                                                             <Text style={style.partnerCategoryText}>
-                                                                {day.Name}
+                                                                {language == "en-US"?day.Name: day.ArabicName}
                                                             </Text>
 
                                                             {
@@ -339,9 +366,9 @@ export default function Networking() {
                                                                                     <Text
                                                                                         numberOfLines={1}
                                                                                         ellipsizeMode="tail"
-                                                                                        style={[style.AgendaContentType, { width: "100%" }]}>{Helpers.dateFormat(day.Date.toString())}</Text>
-                                                                                    <Text style={[style.AgendaContentTime]}>{Helpers.agendaTimeFormat(item.StartTime)}</Text>
-                                                                                    <Text style={[style.AgendaContentTime]}>{Helpers.agendaTimeFormat(item.EndTime)}</Text>
+                                                                                        style={[style.AgendaContentType, { width: "100%" }]}>{Helpers.dateFormat(day.Date.toString(), language)}</Text>
+                                                                                    <Text style={[style.AgendaContentTime]}>{Helpers.agendaTimeFormat(item.StartTime, language)}</Text>
+                                                                                    <Text style={[style.AgendaContentTime]}>{Helpers.agendaTimeFormat(item.EndTime, language)}</Text>
                                                                                 </View>
                                                                                 <View style={{ flex: 1, borderLeftWidth: 1, borderColor: Variables.TextFieldColor, paddingLeft: 15 }}>
                                                                                     {
@@ -388,7 +415,7 @@ export default function Networking() {
                         </View>
                     </View>
                 </ScrollView>
-                <FooterComponent activeTab={"Schedules"} />
+                <FooterComponent activeTab={"Schedules"} translations={translations} language={language} />
             </View>
         )
     )

@@ -22,6 +22,7 @@ import loginModel from "../../../sysmodels/loginModel";
 import AttendeesListSkeleton from "../Attendees/listskeleton";
 import Variables from "../../../modules/Variables";
 import Ionicons from "react-native-vector-icons/Ionicons";
+import Translation from "../../../modules/Translation";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'EditMeeting'>;
 
@@ -81,21 +82,38 @@ export default function EditMeeting() {
         checkLoggedIn();
     }, []);
 
-     const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
-    
-        useEffect(() => {
-            const showSubscription = Keyboard.addListener('keyboardDidShow', () => {
-                setIsKeyboardOpen(true);
-            });
-            const hideSubscription = Keyboard.addListener('keyboardDidHide', () => {
-                setIsKeyboardOpen(false);
-            });
-    
-            return () => {
-                showSubscription.remove();
-                hideSubscription.remove();
-            };
-        }, []);
+    const [language, setLanguage] = useState<string>("");
+    const [translations, setTranslations] = useState<any[]>([]);
+    useEffect(() => {
+        loadLanguage();
+        loadTranslations();
+    }, []);
+
+    const loadLanguage = async () => {
+        const lang = await Translation.getLanguage();
+        setLanguage(lang);
+    };
+
+    const loadTranslations = async () => {
+        const data = await Translation.getTranslations();
+        setTranslations(data);
+    };
+
+    const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
+
+    useEffect(() => {
+        const showSubscription = Keyboard.addListener('keyboardDidShow', () => {
+            setIsKeyboardOpen(true);
+        });
+        const hideSubscription = Keyboard.addListener('keyboardDidHide', () => {
+            setIsKeyboardOpen(false);
+        });
+
+        return () => {
+            showSubscription.remove();
+            hideSubscription.remove();
+        };
+    }, []);
 
     useEffect(() => {
         if (loggedData) {
@@ -174,7 +192,7 @@ export default function EditMeeting() {
                 <StatusBar barStyle="light-content" backgroundColor={isTop ? "transparent" : Variables.Black} translucent />
 
                 <KeyboardAvoidingView
-                    behavior={Platform.OS === "ios" ? "padding" : isKeyboardOpen? "padding": undefined}
+                    behavior={Platform.OS === "ios" ? "padding" : isKeyboardOpen ? "padding" : undefined}
                 >
                     <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
                         <ScrollView
@@ -218,11 +236,11 @@ export default function EditMeeting() {
                                                         height: 25,
                                                         width: 25,
                                                     }}
-                                                    name={"arrow-back-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                                    name={language == "en-US" ? "arrow-back-outline" : "arrow-forward-outline"} size={25} color={loggedData?.event.PrimaryColor} />
                                             </TouchableOpacity>
                                         </View>
 
-                                        <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>Meeting Request</Text>
+                                        <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>{Translation.getText("Meeting Request", translations, language)}</Text>
                                     </View>
 
                                     <View style={{ paddingHorizontal: 15 }}>
@@ -237,7 +255,7 @@ export default function EditMeeting() {
 
                                     <View style={[style.MeetingWrap]}>
 
-                                        <Text style={style.label}>Date *</Text>
+                                        <Text style={style.label}>{Translation.getText("Date", translations, language)} *</Text>
                                         <View style={{ marginBottom: 20 }}>
                                             <ScrollView
                                                 horizontal
@@ -253,7 +271,10 @@ export default function EditMeeting() {
                                                                     setFilterDay(d.ItemID.toString());
                                                                 }}
                                                             >
-                                                                <Text style={[genericStyle.tab, { backgroundColor: filterDay == d.ItemID.toString() ? loggedData?.event.PrimaryColor : loggedData?.event.PrimaryColorOpacity }]}>{d.Name}</Text>
+                                                                <Text style={[genericStyle.tab, {
+                                                                    backgroundColor: filterDay == d.ItemID.toString() ? loggedData?.event.PrimaryColor : "#f5f5f5",
+                                                                    color: filterDay == d.ItemID.toString() ? "#fff" : "#666",
+                                                                }]}>{language == "en-US" ? d.Name : d.ArabicName}</Text>
                                                             </TouchableOpacity>
                                                         )
                                                     })
@@ -263,7 +284,7 @@ export default function EditMeeting() {
 
                                         <View style={style.TimeFlex}>
                                             <View style={[style.TimeWrap, { paddingRight: 5 }]}>
-                                                <Text style={style.label}>Start Time *</Text>
+                                                <Text style={style.label}>{Translation.getText("Start Time", translations, language)} *</Text>
                                                 <TouchableOpacity onPress={() =>
                                                     setStartDateTimeOpen(true)
                                                 }>
@@ -286,7 +307,7 @@ export default function EditMeeting() {
                                             </View>
 
                                             <View style={[style.TimeWrap, { paddingLeft: 5 }]}>
-                                                <Text style={style.label}>End Time *</Text>
+                                                <Text style={style.label}>{Translation.getText("End Time", translations, language)} *</Text>
                                                 <TouchableOpacity onPress={() =>
                                                     setEndDateTimeOpen(true)
                                                 }>
@@ -309,37 +330,37 @@ export default function EditMeeting() {
                                             </View>
                                         </View>
 
-                                        <Text style={style.label}>Meeting Agenda *</Text>
+                                        <Text style={style.label}>{Translation.getText("Meeting Agenda", translations, language)} *</Text>
                                         <TextInput
                                             value={title}
                                             onChangeText={setTitle}
                                             style={style.filterField}
-                                            placeholder="What do you want to talk about?"
+                                            placeholder={Translation.getText("What do you want to talk about?", translations, language)}
                                             placeholderTextColor={Variables.PlaceHolderColor}
                                         />
 
-                                        <Text style={style.label}>Location *</Text>
+                                        <Text style={style.label}>{Translation.getText("Location", translations, language)} *</Text>
                                         <TextInput
                                             value={location}
                                             onChangeText={setLocation}
                                             style={style.filterField}
-                                            placeholder="Add location"
+                                            placeholder={Translation.getText("Add location", translations, language)}
                                             placeholderTextColor={Variables.PlaceHolderColor}
                                         />
 
-                                        <Text style={style.label}>Description *</Text>
+                                        <Text style={style.label}>{Translation.getText("Description", translations, language)} *</Text>
                                         <TextInput
                                             value={description}
                                             onChangeText={setDescription}
                                             style={[style.filterField, { height: 100, textAlignVertical: 'top' }]}
-                                            placeholder="Add description"
+                                            placeholder={Translation.getText("Add description", translations, language)}
                                             placeholderTextColor={Variables.PlaceHolderColor}
                                             multiline={true}
                                             numberOfLines={4}
                                         />
                                         {
                                             errorMessage && (
-                                                <Text style={style.errorMessage}>Please fill all fields.</Text>
+                                                <Text style={style.errorMessage}>{Translation.getText("Please fill all fields.", translations, language)}</Text>
                                             )
                                         }
 
@@ -349,7 +370,7 @@ export default function EditMeeting() {
                                                 disabled={btnLoading}
                                                 style={[style.meetingButton, { backgroundColor: loggedData?.event?.PrimaryColor, opacity: loading ? 0.7 : 1 }]}
                                             >
-                                                {btnLoading ? <ActivityIndicator color={Variables.White} /> : <Text style={{ color: Variables.White, textAlign: "center" }}>Update Meeting</Text>}
+                                                {btnLoading ? <ActivityIndicator color={Variables.White} /> : <Text style={{ color: Variables.White, textAlign: "center" }}>{Translation.getText("Update Meeting", translations, language)}</Text>}
                                             </TouchableOpacity>
                                         </View>
 

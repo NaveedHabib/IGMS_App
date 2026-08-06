@@ -19,6 +19,7 @@ import loginModel from "../../../sysmodels/loginModel";
 import AttendeesListSkeleton from "../Attendees/listskeleton";
 import genericStyle from "../../assets/styles/generic";
 import Ionicons from "react-native-vector-icons/Ionicons";
+import Translation from "../../../modules/Translation";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'MeetingDetail'>;
 
@@ -65,6 +66,23 @@ export default function MeetingDetail() {
         };
         checkLoggedIn();
     }, []);
+
+      const [language, setLanguage] = useState<string>("");
+                const [translations, setTranslations] = useState<any[]>([]);
+                useEffect(() => {
+                    loadLanguage();
+                    loadTranslations();
+                }, []);
+            
+                const loadLanguage = async () => {
+                    const lang = await Translation.getLanguage();
+                    setLanguage(lang);
+                };
+            
+                const loadTranslations = async () => {
+                    const data = await Translation.getTranslations();
+                    setTranslations(data);
+                };
 
     useEffect(() => {
         if (loggedData) {
@@ -169,11 +187,11 @@ export default function MeetingDetail() {
                                                 height: 25,
                                                 width: 25,
                                             }}
-                                            name={"arrow-back-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                            name={language == "en-US" ? "arrow-back-outline" : "arrow-forward-outline"} size={25} color={loggedData?.event.PrimaryColor} />
                                     </TouchableOpacity>
                                 </View>
 
-                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>Meeting Details</Text>
+                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>{Translation.getText("Meeting Details", translations, language)}</Text>
                             </View>
 
                             <View style={{ paddingHorizontal: 15 }}>
@@ -211,16 +229,16 @@ export default function MeetingDetail() {
                                                             }}
                                                             name={"pencil-outline"} size={15} color={Variables.Black} />
 
-                                                        <Text style={[style.editMeetingText]}>edit</Text>
+                                                        <Text style={[style.editMeetingText]}>{Translation.getText("Edit", translations, language)}</Text>
                                                     </TouchableOpacity>
 
                                                     <TouchableOpacity style={style.editMeetingWrap} onPress={(e) => {
                                                         Alert.alert(
-                                                            "Confirm Delete",
-                                                            "Are you sure you want to delete this meeting?",
+                                                            Translation.getText("Confirm Delete", translations, language),
+                                                            Translation.getText("Are you sure you want to delete this meeting?", translations, language),
                                                             [
-                                                                { text: "Cancel", style: "cancel" },
-                                                                { text: "OK", onPress: () => DeleteMeeting() },
+                                                                { text: Translation.getText("Cancel", translations, language), style: "cancel" },
+                                                                { text: Translation.getText("OK", translations, language), onPress: () => DeleteMeeting() },
                                                             ]
                                                         );
                                                     }}>
@@ -230,7 +248,7 @@ export default function MeetingDetail() {
                                                                 width: 15,
                                                             }}
                                                             name={"trash-outline"} size={15} color={Variables.Black} />
-                                                        <Text style={[style.editMeetingText]}>Delete</Text>
+                                                        <Text style={[style.editMeetingText]}>{Translation.getText("Delete", translations, language)}</Text>
                                                     </TouchableOpacity>
                                                 </View>
                                             )
@@ -252,11 +270,11 @@ export default function MeetingDetail() {
                                                     }}>
                                                         <TouchableOpacity style={style.editMeetingWrap} onPress={(e) => {
                                                             Alert.alert(
-                                                                "Confirm Approve",
-                                                                "Are you sure you want to approve this item?",
+                                                                Translation.getText("Confirm Approve", translations, language),
+                                                                Translation.getText("Are you sure you want to approve this item?", translations, language),
                                                                 [
-                                                                    { text: "Cancel", style: "cancel" },
-                                                                    { text: "OK", onPress: () => MeetingStatus("approved") },
+                                                                    { text: Translation.getText("Cancel", translations, language), style: "cancel" },
+                                                                    { text: Translation.getText("OK", translations, language), onPress: () => MeetingStatus("approved") },
                                                                 ]
                                                             );
                                                         }}>
@@ -266,16 +284,16 @@ export default function MeetingDetail() {
                                                                 width: 15,
                                                             }}
                                                             name={"checkmark-outline"} size={15} color={Variables.Black} />
-                                                        <Text style={[style.editMeetingText]}>Approve</Text>
+                                                        <Text style={[style.editMeetingText]}>{Translation.getText("Approve", translations, language)}</Text>
                                                         </TouchableOpacity>
 
                                                         <TouchableOpacity style={style.editMeetingWrap} onPress={(e) => {
                                                             Alert.alert(
-                                                                "Confirm Reject",
-                                                                "Are you sure you want to reject this item?",
+                                                                Translation.getText("Confirm Reject", translations, language),
+                                                                Translation.getText("Are you sure you want to reject this item?", translations, language),
                                                                 [
-                                                                    { text: "Cancel", style: "cancel" },
-                                                                    { text: "OK", onPress: () => MeetingStatus("rejected") },
+                                                                    { text: Translation.getText("Cancel", translations, language), style: "cancel" },
+                                                                    { text: Translation.getText("OK", translations, language), onPress: () => MeetingStatus("rejected") },
                                                                 ]
                                                             );
                                                         }}>
@@ -285,7 +303,7 @@ export default function MeetingDetail() {
                                                                 width: 15,
                                                             }}
                                                             name={"close-outline"} size={15} color={Variables.Black} />
-                                                        <Text style={[style.editMeetingText]}>Reject</Text>
+                                                        <Text style={[style.editMeetingText]}>{Translation.getText("Reject", translations, language)}</Text>
                                                         </TouchableOpacity>
                                                     </View>
                                                 )
@@ -293,12 +311,12 @@ export default function MeetingDetail() {
                                         }
 
                                         <View>
-                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Date</Text>
+                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>{Translation.getText("Date", translations, language)}</Text>
                                             <Text style={[style.PartnerDetailValue, { marginBottom: 15, paddingBottom: 15, borderBottomWidth: 1, borderColor: Variables.TextFieldColor }]}>{agendaFilters?.Days.find((f => f.ItemID.toString() == meetingDetail?.Date))?.Name}</Text>
                                         </View>
 
                                         <View>
-                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Time</Text>
+                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>{Translation.getText("Time", translations, language)}</Text>
                                             {
                                                 meetingDetail && (
                                                     <Text style={[style.PartnerDetailValue, { marginBottom: 10 }]}>{Helpers.formatTime(meetingDetail.StartTime)} - {Helpers.formatTime(meetingDetail.EndTime)}</Text>
@@ -307,32 +325,32 @@ export default function MeetingDetail() {
                                         </View>
 
                                         <View>
-                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Duration</Text>
+                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>{Translation.getText("Duration", translations, language)}</Text>
                                             <Text style={[style.PartnerDetailValue, { marginBottom: 15, paddingBottom: 15, borderBottomWidth: 1, borderColor: Variables.TextFieldColor }]}>{meetingDetail.Difference}</Text>
                                         </View>
 
                                         <View>
-                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Meeting Agenda</Text>
+                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>{Translation.getText("Meeting Agenda", translations, language)}</Text>
                                             <Text style={[style.PartnerDetailValue, { marginBottom: 15, paddingBottom: 15, borderBottomWidth: 1, borderColor: Variables.TextFieldColor }]}>{meetingDetail.Title}</Text>
                                         </View>
 
                                         <View>
-                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Location</Text>
+                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>{Translation.getText("Location", translations, language)}</Text>
                                             <Text style={[style.PartnerDetailValue, { marginBottom: 15, paddingBottom: 15, borderBottomWidth: 1, borderColor: Variables.TextFieldColor }]}>{meetingDetail?.Location}</Text>
                                         </View>
 
                                         <View>
-                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Status</Text>
+                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>{Translation.getText("Status", translations, language)}</Text>
                                             <Text style={[style.PartnerDetailValue, { marginBottom: 15, paddingBottom: 15, borderBottomWidth: 1, borderColor: Variables.TextFieldColor }]}>{statusLabel}</Text>
                                         </View>
 
                                         <View>
-                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Details</Text>
+                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>{Translation.getText("Details", translations, language)}</Text>
                                             <Text style={[style.PartnerDetailValue, { marginBottom: 15, paddingBottom: 15, borderBottomWidth: 1, borderColor: Variables.TextFieldColor }]}>{meetingDetail?.Description}</Text>
                                         </View>
 
                                         <View>
-                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Host</Text>
+                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>{Translation.getText("Host", translations, language)}</Text>
                                             {
                                                 meetingDetail?.host && (
                                                     <TouchableOpacity onPress={(e) => {
@@ -369,7 +387,8 @@ export default function MeetingDetail() {
                                                                                 height: 25,
                                                                                 width: 25,
                                                                             }}
-                                                                            name={"arrow-forward-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                                                             name={language == "en-US" ? "arrow-forward-outline" : "arrow-back-outline"}
+                                                                            size={25} color={loggedData?.event.PrimaryColor} />
                                                                     </View>
                                                                 )
                                                             }
@@ -383,7 +402,7 @@ export default function MeetingDetail() {
                                         </View>
 
                                         <View>
-                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Attendee</Text>
+                                            <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>{Translation.getText("Attendee", translations, language)}</Text>
                                             {
                                                 meetingDetail?.attendee && (
                                                     <TouchableOpacity onPress={(e) => {
@@ -421,7 +440,8 @@ export default function MeetingDetail() {
                                                                                 height: 25,
                                                                                 width: 25,
                                                                             }}
-                                                                            name={"arrow-forward-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                                                             name={language == "en-US" ? "arrow-forward-outline" : "arrow-back-outline"}
+                                                                            size={25} color={loggedData?.event.PrimaryColor} />
                                                                     </View>
                                                                 )
                                                             }
@@ -442,7 +462,7 @@ export default function MeetingDetail() {
                         </View>
                     </View>
                 </ScrollView>
-                <FooterComponent activeTab={"Home"} />
+                <FooterComponent activeTab={"Home"} translations={translations} language={language} />
             </View>
 
         )

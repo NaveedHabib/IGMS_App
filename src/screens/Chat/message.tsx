@@ -23,6 +23,7 @@ import { ChatModel, ChatResponseModel } from "../../../sysmodels/ChatModel";
 import { useDispatch, useSelector } from "react-redux";
 import { setCurrentChatId } from "../../../redux/chatSlice";
 import { SafeAreaView } from "react-native-safe-area-context";
+import Translation from "../../../modules/Translation";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'ChatMessage'>;
 
@@ -81,6 +82,23 @@ export default function ChatMessage() {
         };
         checkLoggedIn();
     }, []);
+
+    const [language, setLanguage] = useState<string>("");
+    const [translations, setTranslations] = useState<any[]>([]);
+    useEffect(() => {
+        loadLanguage();
+        loadTranslations();
+    }, []);
+
+    const loadLanguage = async () => {
+        const lang = await Translation.getLanguage();
+        setLanguage(lang);
+    };
+
+    const loadTranslations = async () => {
+        const data = await Translation.getTranslations();
+        setTranslations(data);
+    };
 
     const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
 
@@ -202,142 +220,146 @@ export default function ChatMessage() {
         loading ? (
             <AttendeesListSkeleton />
         ) : (
-                <View style={[genericStyle.screenWrapper]}>
-                    <StatusBar
-                        barStyle="dark-content"
-                        backgroundColor={loggedData?.event.PrimaryColor}
-                        translucent
-                    />
-                    <KeyboardAvoidingView
-                        style={{ flex: 1 }}
-                        behavior={Platform.OS === "ios" ? "padding" : isKeyboardOpen? "padding": undefined}
-                    >
+            <View style={[genericStyle.screenWrapper]}>
+                <StatusBar
+                    barStyle="dark-content"
+                    backgroundColor={loggedData?.event.PrimaryColor}
+                    translucent
+                />
+                <KeyboardAvoidingView
+                    style={{ flex: 1 }}
+                    behavior={Platform.OS === "ios" ? "padding" : isKeyboardOpen ? "padding" : undefined}
+                >
 
-                        {/* Header */}
-                        <View style={{ paddingTop: 50, paddingHorizontal: 15, paddingBottom: 10, backgroundColor: Variables.BoxColor, borderBottomWidth: 1, borderColor: Variables.TextFieldColor }}>
-                            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                                {RoundImage(
-                                    chatProfile?.ProfilePicture,
-                                    `${chatProfile?.FirstName} ${chatProfile?.LastName}`,
-                                    50
-                                )}
+                    {/* Header */}
+                    <View style={{ paddingTop: 50, paddingHorizontal: 15, paddingBottom: 10, backgroundColor: Variables.BoxColor, borderBottomWidth: 1, borderColor: Variables.TextFieldColor }}>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                            {RoundImage(
+                                chatProfile?.ProfilePicture,
+                                `${chatProfile?.FirstName} ${chatProfile?.LastName}`,
+                                50
+                            )}
 
-                                <View style={{ flex: 1 }}>
-                                    <Text
-                                        style={partnerstyle.partnerContentName}
-                                        numberOfLines={1}
-                                        ellipsizeMode="tail"
+                            <View style={{ flex: 1 }}>
+                                <Text
+                                    style={partnerstyle.partnerContentName}
+                                    numberOfLines={1}
+                                    ellipsizeMode="tail"
+                                >
+                                    {chatProfile?.FirstName} {chatProfile?.LastName}
+                                </Text>
+
+                                <Text
+                                    style={partnerstyle.partnerContentSubName}
+                                    numberOfLines={1}
+                                    ellipsizeMode="tail"
+                                >
+                                    {chatProfile?.JobTitle} - {chatProfile?.Company}
+                                </Text>
+                            </View>
+
+                            <TouchableOpacity onPress={() => {
+                                navigation.goBack()
+                            }}>
+                                <Ionicons name="close-outline" size={25} color={Variables.Black} />
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+
+                    {/* Messages Area */}
+                    <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+                        <FlatList
+                            data={chatMessages}
+                            keyExtractor={(item) => item.ItemID.toString()}
+                            inverted
+                            renderItem={({ item }) => {
+                                const isMe = item.SenderId === loggedData?.id;
+
+                                return (
+                                    <View
+                                        style={{
+                                            alignSelf: isMe ? "flex-end" : "flex-start",
+                                            backgroundColor: isMe ? Variables.ChatMeColor : Variables.ChatYouColor,
+                                            padding: 10,
+                                            marginHorizontal: 15,
+                                            marginVertical: 5,
+                                            maxWidth: "75%",
+                                            borderTopLeftRadius: 12,
+                                            borderTopRightRadius: 12,
+                                            borderBottomLeftRadius: isMe ? 12 : 0,
+                                            borderBottomRightRadius: isMe ? 0 : 12,
+                                            shadowColor: "#000",
+                                            shadowOpacity: 0.05,
+                                            shadowOffset: { width: 0, height: 1 },
+                                            shadowRadius: 1,
+                                        }}
                                     >
-                                        {chatProfile?.FirstName} {chatProfile?.LastName}
-                                    </Text>
+                                        <Text style={{ color: Variables.Black }}>{item.Message}</Text>
+                                        <View style={{ flexDirection: "row", gap: 5, justifyContent: "flex-end", alignItems: "flex-end", marginTop: 3 }}>
+                                            <Text style={{
+                                                fontSize: Variables.SmallTextSize,
+                                                color: Variables.PlaceHolderColor
+                                            }}>
+                                                {Helpers.fullDateTimeFormat(item.SentTime)}
+                                            </Text>
 
-                                    <Text
-                                        style={partnerstyle.partnerContentSubName}
-                                        numberOfLines={1}
-                                        ellipsizeMode="tail"
-                                    >
-                                        {chatProfile?.JobTitle} - {chatProfile?.Company}
-                                    </Text>
-                                </View>
+                                            {
+                                                isMe && (
+                                                    <Ionicons name="checkmark-done-outline" size={18} color={item.Seen ? Variables.Blue : Variables.PlaceHolderColor} />
+                                                )
+                                            }
+                                        </View>
+                                    </View>
+                                );
+                            }}
+                        />
+                    </TouchableWithoutFeedback>
 
-                                <TouchableOpacity onPress={() => {
-                                    navigation.goBack()
-                                }}>
-                                    <Ionicons name="close-outline" size={25} color={Variables.Black} />
+                    <View style={{ paddingHorizontal: 15, paddingVertical: 10, paddingBottom: 20, backgroundColor: Variables.BoxColor, borderTopWidth: 1, borderColor: Variables.TextFieldColor }}>
+
+                        <SafeAreaView edges={['bottom']}>
+                            <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 10, }}>
+                                <TextInput
+                                    value={message}
+                                    onChangeText={setMessage}
+                                    placeholder={`${Translation.getText("Type a message", translations, language)}...`}
+                                    multiline
+                                    placeholderTextColor={Variables.PlaceHolderColor}
+                                    style={[
+                                        style.filterField,
+                                        { height: Math.max(40, height), maxHeight: 120, marginBottom: 0, flex: 1, backgroundColor: Variables.White }
+                                    ]}
+                                    onContentSizeChange={(e) =>
+                                        setHeight(e.nativeEvent.contentSize.height)
+                                    }
+                                />
+
+                                <TouchableOpacity
+                                    onPress={(e) => {
+                                        SendMessage();
+                                    }}
+                                    style={{
+                                        borderWidth: 1,
+                                        borderColor: loggedData?.event.PrimaryColor,
+                                        backgroundColor: loggedData?.event.PrimaryColor,
+                                        borderRadius: "50%",
+                                        height: 40,
+                                        width: 40,
+                                        flexDirection: "row",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                    }}>
+                                    <Ionicons name="send-outline"
+                                        style={{
+                                            transform: [{ rotate: language == "en-US" ? "0deg" : "180deg" }],
+                                        }}
+                                        size={20} color={Variables.White} />
                                 </TouchableOpacity>
                             </View>
-                        </View>
-
-                        {/* Messages Area */}
-                        <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-                            <FlatList
-                                data={chatMessages}
-                                keyExtractor={(item) => item.ItemID.toString()}
-                                inverted
-                                renderItem={({ item }) => {
-                                    const isMe = item.SenderId === loggedData?.id;
-
-                                    return (
-                                        <View
-                                            style={{
-                                                alignSelf: isMe ? "flex-end" : "flex-start",
-                                                backgroundColor: isMe ? Variables.ChatMeColor : Variables.ChatYouColor,
-                                                padding: 10,
-                                                marginHorizontal: 15,
-                                                marginVertical: 5,
-                                                maxWidth: "75%",
-                                                borderTopLeftRadius: 12,
-                                                borderTopRightRadius: 12,
-                                                borderBottomLeftRadius: isMe ? 12 : 0,
-                                                borderBottomRightRadius: isMe ? 0 : 12,
-                                                shadowColor: "#000",
-                                                shadowOpacity: 0.05,
-                                                shadowOffset: { width: 0, height: 1 },
-                                                shadowRadius: 1,
-                                            }}
-                                        >
-                                            <Text style={{ color: Variables.Black }}>{item.Message}</Text>
-                                            <View style={{ flexDirection: "row", gap: 5, justifyContent: "flex-end", alignItems: "flex-end", marginTop: 3 }}>
-                                                <Text style={{
-                                                    fontSize: Variables.SmallTextSize,
-                                                    color: Variables.PlaceHolderColor
-                                                }}>
-                                                    {Helpers.fullDateTimeFormat(item.SentTime)}
-                                                </Text>
-
-                                                {
-                                                    isMe && (
-                                                        <Ionicons name="checkmark-done-outline" size={18} color={item.Seen ? Variables.Blue : Variables.PlaceHolderColor} />
-                                                    )
-                                                }
-                                            </View>
-                                        </View>
-                                    );
-                                }}
-                            />
-                        </TouchableWithoutFeedback>
-
-                        <View style={{ paddingHorizontal: 15, paddingVertical: 10, paddingBottom: 20, backgroundColor: Variables.BoxColor, borderTopWidth: 1, borderColor: Variables.TextFieldColor }}>
-                            
-                             <SafeAreaView edges={['bottom']}>
-                            <View style={{flexDirection: "row", alignItems: "flex-end", gap: 10,}}>
-                            <TextInput
-                                value={message}
-                                onChangeText={setMessage}
-                                placeholder="Type a message..."
-                                multiline
-                                placeholderTextColor={Variables.PlaceHolderColor}
-                                style={[
-                                    style.filterField,
-                                    { height: Math.max(40, height), maxHeight: 120, marginBottom: 0, flex: 1, backgroundColor: Variables.White }
-                                ]}
-                                onContentSizeChange={(e) =>
-                                    setHeight(e.nativeEvent.contentSize.height)
-                                }
-                            />
-
-                            <TouchableOpacity
-                                onPress={(e) => {
-                                    SendMessage();
-                                }}
-                                style={{
-                                    borderWidth: 1,
-                                    borderColor: loggedData?.event.PrimaryColor,
-                                    backgroundColor: loggedData?.event.PrimaryColor,
-                                    borderRadius: "50%",
-                                    height: 40,
-                                    width: 40,
-                                    flexDirection: "row",
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                }}>
-                                <Ionicons name="send-outline" size={20} color={Variables.White} />
-                            </TouchableOpacity>
-                            </View>
-                            </SafeAreaView>
-                        </View>
-                    </KeyboardAvoidingView>
-                </View>
+                        </SafeAreaView>
+                    </View>
+                </KeyboardAvoidingView>
+            </View>
         )
     )
 }

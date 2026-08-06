@@ -20,6 +20,7 @@ import genericStyle from "../../assets/styles/generic";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import Variables from "../../../modules/Variables";
 import SpeakerListSkeleton from "./listskeleton";
+import Translation from "../../../modules/Translation";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'Speakers'>;
 
@@ -55,6 +56,23 @@ export default function Speakers() {
         };
         checkLoggedIn();
     }, []);
+
+     const [language, setLanguage] = useState<string>("");
+                                    const [translations, setTranslations] = useState<any[]>([]);
+                                    useEffect(() => {
+                                        loadLanguage();
+                                        loadTranslations();
+                                    }, []);
+                                
+                                    const loadLanguage = async () => {
+                                        const lang = await Translation.getLanguage();
+                                        setLanguage(lang);
+                                    };
+                                
+                                    const loadTranslations = async () => {
+                                        const data = await Translation.getTranslations();
+                                        setTranslations(data);
+                                    };
 
     useEffect(() => {
         if (loggedData) {
@@ -120,11 +138,11 @@ export default function Speakers() {
                                                 height: 25,
                                                 width: 25,
                                             }}
-                                            name={"arrow-back-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                            name={language == "en-US" ? "arrow-back-outline" : "arrow-forward-outline"} size={25} color={loggedData?.event.PrimaryColor} />
                                     </TouchableOpacity>
                                 </View>
 
-                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>Speakers</Text>
+                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>{Translation.getText("Speakers", translations, language)}</Text>
                             </View>
 
                             <View style={{ paddingHorizontal: 15 }}>
@@ -158,7 +176,7 @@ export default function Speakers() {
                                         value={keySearch}
                                         onChangeText={setKeySearch}
                                         style={style.PageFilterField}
-                                        placeholder="Search..."
+                                         placeholder={`${Translation.getText("Search", translations, language)}...`}
                                         placeholderTextColor={Variables.PlaceHolderColor}
                                     />
 
@@ -169,7 +187,7 @@ export default function Speakers() {
                                             Keyboard.dismiss();
                                             SearchSpeakers();
                                         }}>
-                                        {btnLoading ? <ActivityIndicator color={Variables.White} /> : <Text style={{ color: Variables.White, textAlign: "center" }}>Search</Text>}
+                                        {btnLoading ? <ActivityIndicator color={Variables.White} /> : <Text style={{ color: Variables.White, textAlign: "center" }}>{Translation.getText("Search", translations, language)}</Text>}
                                     </TouchableOpacity>
                                 </View>
                             </View>
@@ -210,7 +228,8 @@ export default function Speakers() {
                                                                 height: 25,
                                                                 width: 25,
                                                             }}
-                                                            name={"arrow-forward-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                                             name={language == "en-US" ? "arrow-forward-outline" : "arrow-back-outline"}
+                                                             size={25} color={loggedData?.event.PrimaryColor} />
                                                     </View>
                                                 </View>
                                             </TouchableOpacity>
@@ -221,7 +240,7 @@ export default function Speakers() {
                         </View>
                     </View>
                 </ScrollView>
-                <FooterComponent activeTab={"Home"} />
+                <FooterComponent activeTab={"Home"} translations={translations} language={language} />
             </View>
         )
     )

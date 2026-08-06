@@ -23,6 +23,7 @@ import Ionicons from "react-native-vector-icons/Ionicons";
 import AttendeesListSkeleton from "../Attendees/listskeleton";
 import { useDispatch } from "react-redux";
 import { setCurrentChatId, setUnseenChat } from "../../../redux/chatSlice";
+import Translation from "../../../modules/Translation";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'Contacts'>;
 
@@ -74,6 +75,23 @@ export default function Contacts() {
         };
         checkLoggedIn();
     }, []);
+
+     const [language, setLanguage] = useState<string>("");
+                        const [translations, setTranslations] = useState<any[]>([]);
+                        useEffect(() => {
+                            loadLanguage();
+                            loadTranslations();
+                        }, []);
+                    
+                        const loadLanguage = async () => {
+                            const lang = await Translation.getLanguage();
+                            setLanguage(lang);
+                        };
+                    
+                        const loadTranslations = async () => {
+                            const data = await Translation.getTranslations();
+                            setTranslations(data);
+                        };
 
     useEffect(() => {
         const checkPermission = async () => {
@@ -132,11 +150,11 @@ export default function Contacts() {
                         const response: string = r.data;
 
                         Alert.alert(
-                            'QR code scanned successfully.',
+                            Translation.getText("QR code scanned successfully.", translations, language),
                             response,
                             [
                                 {
-                                    text: 'OK', onPress: () => {
+                                    text: Translation.getText("OK", translations, language), onPress: () => {
                                         setScannedData(null),
                                             setIsQrCodeLoaded(false),
                                             setLoading(true);
@@ -174,7 +192,7 @@ export default function Contacts() {
                                     paddingVertical: 15,
                                     alignItems: "center",
                                 }}>
-                                <Text style={{ color: 'white' }}>Close Scanner</Text>
+                                <Text style={{ color: 'white' }}>{Translation.getText("Close Scanner", translations, language)}</Text>
                             </TouchableOpacity>
                         </>
                     ) : (
@@ -220,11 +238,11 @@ export default function Contacts() {
                                                                 height: 25,
                                                                 width: 25,
                                                             }}
-                                                            name={"arrow-back-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                                            name={language == "en-US" ? "arrow-back-outline" : "arrow-forward-outline"} size={25} color={loggedData?.event.PrimaryColor} />
                                                     </TouchableOpacity>
                                                 </View>
 
-                                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>Business Contacts</Text>
+                                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>{Translation.getText("Business Contacts", translations, language)}</Text>
                                             </View>
 
                                             <View style={{ paddingHorizontal: 15 }}>
@@ -238,7 +256,7 @@ export default function Contacts() {
                                             <ScrollView>
                                                 <View style={{ paddingHorizontal: 15 }}>
                                                     <Text style={{ marginBottom: 15 }}>
-                                                        Camera access is disabled. Tap below to open Settings and enable permission.
+                                                        {Translation.getText("Camera access is disabled. Tap below to open Settings and enable permission.", translations, language)}
                                                     </Text>
 
                                                     <View style={{ flexDirection: "row", gap: 10 }}>
@@ -252,7 +270,7 @@ export default function Contacts() {
                                                                 }}
                                                                 name={"settings-outline"} size={15} color={Variables.Black} />
 
-                                                            <Text style={[style.editMeetingText]}>Open Settings</Text>
+                                                            <Text style={[style.editMeetingText]}>{Translation.getText("Open Settings", translations, language)}</Text>
                                                         </TouchableOpacity>
 
                                                         <TouchableOpacity style={style.editMeetingWrap} onPress={(e) => {
@@ -265,7 +283,7 @@ export default function Contacts() {
                                                                 }}
                                                                 name={"refresh-outline"} size={15} color={Variables.Black} />
 
-                                                            <Text style={[style.editMeetingText]}>Refresh</Text>
+                                                            <Text style={[style.editMeetingText]}>{Translation.getText("Refresh", translations, language)}</Text>
                                                         </TouchableOpacity>
                                                     </View>
                                                 </View>
@@ -274,7 +292,7 @@ export default function Contacts() {
 
                                     </View>
                                 </ScrollView>
-                                <FooterComponent activeTab={"Home"} />
+                                <FooterComponent activeTab={"Home"} translations={translations} language={language} />
                             </View>
 
                         ) : "Loading camera..."
@@ -324,11 +342,11 @@ export default function Contacts() {
                                                             height: 25,
                                                             width: 25,
                                                         }}
-                                                        name={"arrow-back-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                                        name={language == "en-US" ? "arrow-back-outline" : "arrow-forward-outline"} size={25} color={loggedData?.event.PrimaryColor} />
                                                 </TouchableOpacity>
                                             </View>
 
-                                            <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>Business Contacts</Text>
+                                            <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>{Translation.getText("Business Contacts", translations, language)}</Text>
                                         </View>
 
                                         <View style={{ paddingHorizontal: 15 }}>
@@ -351,7 +369,7 @@ export default function Contacts() {
                                                         }}
                                                         name={"qr-code-outline"} size={15} color={Variables.Black} />
 
-                                                    <Text style={[style.editMeetingText]}>Scan the badge</Text>
+                                                    <Text style={[style.editMeetingText]}>{Translation.getText("Scan the badge", translations, language)}</Text>
                                                 </TouchableOpacity>
                                             </View>
 
@@ -425,7 +443,7 @@ export default function Contacts() {
                                         <View style={modalstyle.modalBackground}>
                                             <View style={modalstyle.modalContainer}>
                                                 <View style={modalstyle.modelCloseWrap}>
-                                                    <Text style={modalstyle.modelFilterHeading}>Contact Details</Text>
+                                                    <Text style={modalstyle.modelFilterHeading}>{Translation.getText("Contact Details", translations, language)}</Text>
 
                                                     <TouchableOpacity style={modalstyle.modelClose} onPress={(e) => {
                                                         setIsProfileLoaded(false)
@@ -443,7 +461,7 @@ export default function Contacts() {
                                                         {
                                                             selectcontact?.FirstName && (
                                                                 <View style={{ borderBottomWidth: 1, borderBottomColor: Variables.TextFieldColor, marginBottom: 20 }}>
-                                                                    <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Name</Text>
+                                                                    <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>{Translation.getText("Name", translations, language)}</Text>
                                                                     <Text style={style.PartnerDetailValue}>{selectcontact?.FirstName} {selectcontact.LastName}</Text>
                                                                 </View>
                                                             )
@@ -452,7 +470,7 @@ export default function Contacts() {
                                                         {
                                                             selectcontact?.Company && (
                                                                 <View style={{ borderBottomWidth: 1, borderBottomColor: Variables.TextFieldColor, marginBottom: 20 }}>
-                                                                    <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Organization</Text>
+                                                                    <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>{Translation.getText("Organization", translations, language)}</Text>
                                                                     <Text style={style.PartnerDetailValue}>{selectcontact?.Company}</Text>
                                                                 </View>
                                                             )
@@ -461,7 +479,7 @@ export default function Contacts() {
                                                         {
                                                             selectcontact?.JobTitle && (
                                                                 <View style={{ borderBottomWidth: 1, borderBottomColor: Variables.TextFieldColor, marginBottom: 20 }}>
-                                                                    <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Job Title</Text>
+                                                                    <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>{Translation.getText("Job Title", translations, language)}</Text>
                                                                     <Text style={style.PartnerDetailValue}>{selectcontact?.JobTitle}</Text>
                                                                 </View>
                                                             )
@@ -470,7 +488,7 @@ export default function Contacts() {
                                                         {
                                                             selectcontact?.Country && (
                                                                 <View style={{ borderBottomWidth: 1, borderBottomColor: Variables.TextFieldColor, marginBottom: 20 }}>
-                                                                    <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Country</Text>
+                                                                    <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>{Translation.getText("Country", translations, language)}</Text>
                                                                     <Text style={style.PartnerDetailValue}>{selectcontact?.Country}</Text>
                                                                 </View>
                                                             )
@@ -479,7 +497,7 @@ export default function Contacts() {
                                                         {
                                                             selectcontact?.BusinessNature && (
                                                                 <View style={{ borderBottomWidth: 1, borderBottomColor: Variables.TextFieldColor, marginBottom: 20 }}>
-                                                                    <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Nature of your business</Text>
+                                                                    <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>{Translation.getText("Nature of your business", translations, language)}</Text>
                                                                     <Text style={style.PartnerDetailValue}>{selectcontact?.BusinessNature?.replaceAll(",", "\n")}</Text>
                                                                 </View>
                                                             )
@@ -488,7 +506,7 @@ export default function Contacts() {
                                                         {
                                                             selectcontact?.InterestedIn && (
                                                                 <View style={{ borderBottomWidth: 1, borderBottomColor: Variables.TextFieldColor, marginBottom: 20 }}>
-                                                                    <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Interested in</Text>
+                                                                    <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>{Translation.getText("Interested in", translations, language)}</Text>
                                                                     <Text style={style.PartnerDetailValue}>{selectcontact?.InterestedIn?.replaceAll(",", "\n")}</Text>
                                                                 </View>
                                                             )
@@ -497,7 +515,7 @@ export default function Contacts() {
                                                         {
                                                             selectcontact?.AccessPackage && (
                                                                 <View>
-                                                                    <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>Package</Text>
+                                                                    <Text style={[style.PartnerDetailLabel, { color: loggedData?.event?.PrimaryColor }]}>{Translation.getText("Package", translations, language)}</Text>
                                                                     <Text style={[style.PartnerDetailValue, { marginBottom: 0 }]}>{selectcontact?.AccessPackage}</Text>
                                                                 </View>
                                                             )
@@ -519,7 +537,7 @@ export default function Contacts() {
                                                             borderRadius: 25,
                                                             paddingVertical: 5,
                                                         }}
-                                                        >Chat</Text>
+                                                        >{Translation.getText("Chat", translations, language)}</Text>
                                                     </TouchableOpacity>
 
                                                     <TouchableOpacity
@@ -535,18 +553,18 @@ export default function Contacts() {
                                                             borderRadius: 25,
                                                             paddingVertical: 5,
                                                         }}
-                                                        >Profile</Text>
+                                                        >{Translation.getText("Profile", translations, language)}</Text>
                                                     </TouchableOpacity>
 
                                                     <TouchableOpacity
                                                         style={{ flex: 1, paddingLeft: 5 }}
                                                         onPress={(e) => {
                                                             Alert.alert(
-                                                                'Delete Contact!',
-                                                                'Are you sure you want to delete this contact?',
+                                                                `${Translation.getText("Delete Contact", translations, language)}!`,
+                                                                Translation.getText("Are you sure you want to delete this contact?", translations, language),
                                                                 [
                                                                     {
-                                                                        text: 'Yes', onPress: () => {
+                                                                        text: Translation.getText("Yes", translations, language), onPress: () => {
                                                                             DeleteContact(selectcontact?.RegisterFormID.toString()),
                                                                                 setIsProfileLoaded(false),
                                                                                 setSelectContact(new RegistrantViewModel())
@@ -554,7 +572,7 @@ export default function Contacts() {
                                                                         style: 'destructive'
                                                                     },
                                                                     {
-                                                                        text: 'No', onPress: () => {
+                                                                        text: Translation.getText("No", translations, language), onPress: () => {
 
                                                                         },
                                                                         style: 'cancel'
@@ -570,7 +588,7 @@ export default function Contacts() {
                                                             color: "white",
                                                             borderRadius: 25,
                                                             paddingVertical: 5,
-                                                        }}>Delete</Text>
+                                                        }}>{Translation.getText("Delete", translations, language)}</Text>
                                                     </TouchableOpacity>
                                                 </View>
                                             </View>
@@ -580,7 +598,7 @@ export default function Contacts() {
 
                                 </View>
                             </ScrollView>
-                            <FooterComponent activeTab={"Home"} />
+                            <FooterComponent activeTab={"Home"} translations={translations} language={language} />
                         </View>
                     )
                 )

@@ -19,6 +19,9 @@ import loginModel from "../../../sysmodels/loginModel";
 import Variables from "../../../modules/Variables";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import AttendeesListSkeleton from "../Attendees/listskeleton";
+import Translation from "../../../modules/Translation";
+import ExhibitorListSkeleton from "../Exhibitors/listskeleton";
+import SpeakerListSkeleton from "../Speakers/listskeleton";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'Profile'>;
 
@@ -31,6 +34,8 @@ export default function Profile() {
     const [modalVisible, setModalVisible] = useState(false);
 
     const [socialMediaModalVisible, setSocialMediaModalVisible] = useState(false);
+
+      const [loading, setLoading] = useState(true);
 
     const [isTop, setIsTop] = useState(true);
 
@@ -51,6 +56,32 @@ export default function Profile() {
         };
         checkLoggedIn();
     }, [loggedData]);
+
+    const [isArabicApp, setIsArabicApp] = useState<boolean>(false);
+    useEffect(() => {
+        axios.get(`${Globals.API_URL}Generic/IsArabic?codename=${Globals.App_Name}`).then((r: any) => {
+            const response: boolean = r.data;
+            setIsArabicApp(response);
+            setLoading(false)
+        })
+    }, []);
+
+    const [language, setLanguage] = useState<string>("");
+    const [translations, setTranslations] = useState<any[]>([]);
+    useEffect(() => {
+        loadLanguage();
+        loadTranslations();
+    }, []);
+
+    const loadLanguage = async () => {
+        const lang = await Translation.getLanguage();
+        setLanguage(lang);
+    };
+
+    const loadTranslations = async () => {
+        const data = await Translation.getTranslations();
+        setTranslations(data);
+    };
 
     function SignOut() {
         // Remove the previous stored data
@@ -73,6 +104,9 @@ export default function Profile() {
     }
 
     return (
+           loading ? (
+            <SpeakerListSkeleton />
+        ) : (
         <View style={genericStyle.screenWrapper}>
 
             <StatusBar barStyle="light-content" backgroundColor={isTop ? "transparent" : Variables.Black} translucent />
@@ -119,7 +153,22 @@ export default function Profile() {
                                 </TouchableOpacity>
                             </View> */}
 
-                            <Text style={{ color: Variables.White, fontSize: Variables.PrimaryTextSize }}>My Account</Text>
+                            {
+                                isArabicApp && (
+                                    <TouchableOpacity
+                                        onPress={(e) => {
+                                            Translation.changeLanguage(language == "en-US" ? "ar-AE" : "en-US");
+                                        }}
+                                    >
+                                        {
+                                            language && (
+                                                <Text style={{ color: Variables.White, borderWidth: 1, borderColor: Variables.White, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 5, fontSize: Variables.SecondaryTextSize }}>{language == "en-US" ? "العربية" : "English"}</Text>
+                                            )
+                                        }
+                                    </TouchableOpacity>
+                                )
+                            }
+
                         </View>
 
                         <View style={{ paddingHorizontal: 15, marginTop: 75, marginBottom: 10 }}>
@@ -218,8 +267,6 @@ export default function Profile() {
                         </View>
 
 
-
-
                         <View style={style.PageWrap}>
 
                             <View style={{ backgroundColor: Variables.White, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingHorizontal: 15, paddingVertical: 25 }}>
@@ -240,7 +287,7 @@ export default function Profile() {
                                             color: Variables.Black,
                                             fontSize: Variables.SecondaryTextSize,
                                             width: 150
-                                        }}>Badge QR Code</Text>
+                                        }}>{Translation.getText("Badge QR Code", translations, language)}</Text>
                                     </View>
                                 </TouchableOpacity>
 
@@ -267,7 +314,7 @@ export default function Profile() {
                                             color: Variables.Black,
                                             fontSize: Variables.SecondaryTextSize,
                                             width: 150
-                                        }}>Connect with Us</Text>
+                                        }}>{Translation.getText("Connect with Us", translations, language)}</Text>
                                     </View>
                                 </TouchableOpacity>
 
@@ -320,7 +367,7 @@ export default function Profile() {
                                                                 fontSize: Variables.SecondaryTextSize,
                                                                 width: 150,
                                                                 flex: 1,
-                                                            }}>{item.Name}</Text>
+                                                            }}>{Translation.getText(item.Name, translations, language)}</Text>
                                                         </View>
                                                     </TouchableOpacity>
 
@@ -352,7 +399,7 @@ export default function Profile() {
                                             color: Variables.Black,
                                             fontSize: Variables.SecondaryTextSize,
                                             width: 150
-                                        }}>Follow Us</Text>
+                                        }}>{Translation.getText("Follow Us", translations, language)}</Text>
                                     </View>
                                 </TouchableOpacity>
 
@@ -365,12 +412,12 @@ export default function Profile() {
                                 <TouchableOpacity
                                     onPress={(e) => {
                                         Alert.alert(
-                                            "Sign Out",
-                                            "Are you sure you want to sign out of your account?",
+                                            Translation.getText("Sign Out", translations, language),
+                                            Translation.getText("Are you sure you want to sign out of your account?", translations, language),
                                             [
-                                                { text: "Cancel", style: "cancel" },
+                                                { text: Translation.getText("Cancel", translations, language), style: "cancel" },
                                                 {
-                                                    text: "Sign Out", onPress: () => {
+                                                    text: Translation.getText("Sign Out", translations, language), onPress: () => {
                                                         SignOut()
                                                     }
                                                 },
@@ -390,7 +437,7 @@ export default function Profile() {
                                             color: Variables.Black,
                                             fontSize: Variables.SecondaryTextSize,
                                             width: 150
-                                        }}>Sign Out</Text>
+                                        }}>{Translation.getText("Sign Out", translations, language)}</Text>
                                     </View>
                                 </TouchableOpacity>
 
@@ -409,7 +456,7 @@ export default function Profile() {
                             <View style={modalstyle.modalBackground}>
                                 <View style={modalstyle.modalContainer}>
                                     <View style={modalstyle.modelCloseWrap}>
-                                        <Text style={modalstyle.modelFilterHeading}>Badge QR Code</Text>
+                                        <Text style={modalstyle.modelFilterHeading}>{Translation.getText("Badge QR Code", translations, language)}</Text>
 
                                         <TouchableOpacity style={modalstyle.modelClose} onPress={(e) => {
                                             setModalVisible(false)
@@ -423,7 +470,7 @@ export default function Profile() {
                                         </TouchableOpacity>
                                     </View>
 
-                                    <Text style={{ textAlign: "center", fontWeight: 600, fontSize: Variables.PrimaryTextSize }}>Present This QR To Print Your Badge</Text>
+                                    <Text style={{ textAlign: "center", fontWeight: 600, fontSize: Variables.PrimaryTextSize }}>{Translation.getText("Present This QR To Print Your Badge", translations, language)}</Text>
 
                                     {loggedData?.userdata.QrCode && (
                                         <Image
@@ -447,7 +494,7 @@ export default function Profile() {
                             <View style={modalstyle.modalBackground}>
                                 <View style={modalstyle.modalContainer}>
                                     <View style={modalstyle.modelCloseWrap}>
-                                        <Text style={modalstyle.modelFilterHeading}>Follow Us On</Text>
+                                        <Text style={modalstyle.modelFilterHeading}>{Translation.getText("Follow Us On", translations, language)}</Text>
 
                                         <TouchableOpacity style={modalstyle.modelClose} onPress={(e) => {
                                             setSocialMediaModalVisible(false)
@@ -549,7 +596,7 @@ export default function Profile() {
                 </View>
             </ScrollView>
 
-            <FooterComponent activeTab={"Account"} />
+            <FooterComponent activeTab={"Account"} translations={translations} language={language} />
 
             {/* {
                 !isLoaded && (
@@ -557,5 +604,6 @@ export default function Profile() {
                 )
             } */}
         </View>
+        )
     )
 }

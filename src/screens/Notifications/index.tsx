@@ -17,6 +17,7 @@ import Ionicons from "react-native-vector-icons/Ionicons";
 import { useDispatch, useSelector } from "react-redux";
 import * as RNLocalize from "react-native-localize";
 import { setUnseenCount } from '../../../redux/notificationSlice';
+import Translation from "../../../modules/Translation";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'NotificationScreen'>;
 
@@ -65,6 +66,23 @@ export default function NotificationScreen() {
         };
         checkLoggedIn();
     }, []);
+
+      const [language, setLanguage] = useState<string>("");
+                    const [translations, setTranslations] = useState<any[]>([]);
+                    useEffect(() => {
+                        loadLanguage();
+                        loadTranslations();
+                    }, []);
+                
+                    const loadLanguage = async () => {
+                        const lang = await Translation.getLanguage();
+                        setLanguage(lang);
+                    };
+                
+                    const loadTranslations = async () => {
+                        const data = await Translation.getTranslations();
+                        setTranslations(data);
+                    };
 
     useEffect(() => {
         if (loggedData) {
@@ -131,11 +149,11 @@ export default function NotificationScreen() {
                                                 height: 25,
                                                 width: 25,
                                             }}
-                                            name={"arrow-back-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                            name={language == "en-US" ? "arrow-back-outline" : "arrow-forward-outline"} size={25} color={loggedData?.event.PrimaryColor} />
                                     </TouchableOpacity>
                                 </View>
 
-                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>Notifications</Text>
+                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>{Translation.getText("Notifications", translations, language)}</Text>
                             </View>
 
                             <View style={{ paddingHorizontal: 15 }}>
@@ -205,7 +223,7 @@ export default function NotificationScreen() {
                         </View>
                     </View>
                 </ScrollView>
-                <FooterComponent activeTab={"Home"} />
+                <FooterComponent activeTab={"Home"} translations={translations} language={language} />
             </View>
         )
     )

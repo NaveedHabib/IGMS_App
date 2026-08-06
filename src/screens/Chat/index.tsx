@@ -19,6 +19,7 @@ import Globals from "../../../modules/Globals";
 import { myChatsModel } from "../../../sysmodels/MyChatsModel";
 import * as RNLocalize from "react-native-localize";
 import { RoundImage } from "../../components/ImageComponent";
+import Translation from "../../../modules/Translation";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, 'Chat'>;
 
@@ -69,6 +70,23 @@ export default function Chat() {
         checkLoggedIn();
     }, []);
 
+      const [language, setLanguage] = useState<string>("");
+        const [translations, setTranslations] = useState<any[]>([]);
+        useEffect(() => {
+            loadLanguage();
+            loadTranslations();
+        }, []);
+    
+        const loadLanguage = async () => {
+            const lang = await Translation.getLanguage();
+            setLanguage(lang);
+        };
+    
+        const loadTranslations = async () => {
+            const data = await Translation.getTranslations();
+            setTranslations(data);
+        };
+        
     useEffect(() => {
         if (loggedData) {
             GetMyChats();
@@ -143,11 +161,11 @@ export default function Chat() {
                                                 height: 25,
                                                 width: 25,
                                             }}
-                                            name={"arrow-back-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                             name={language == "en-US" ? "arrow-back-outline" : "arrow-forward-outline"} size={25} color={loggedData?.event.PrimaryColor} />
                                     </TouchableOpacity>
                                 </View>
 
-                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>Chat</Text>
+                                <Text style={{ color: loggedData?.event.PageBannerHeadingColor, fontSize: Variables.PrimaryTextSize }}>{Translation.getText("Chat", translations, language)}</Text>
                             </View>
 
                             <View style={{ paddingHorizontal: 15 }}>
@@ -188,7 +206,7 @@ export default function Chat() {
                                                                 height: 25,
                                                                 width: 25,
                                                             }}
-                                                            name={"arrow-forward-outline"} size={25} color={loggedData?.event.PrimaryColor} />
+                                                             name={language == "en-US" ? "arrow-forward-outline" : "arrow-back-outline"} size={25} color={loggedData?.event.PrimaryColor} />
                                                     </View>
 
                                                     {
@@ -244,7 +262,7 @@ export default function Chat() {
                         </View>
                     </View>
                 </ScrollView>
-                <FooterComponent activeTab={"Chat"} />
+                <FooterComponent activeTab={"Chat"} translations={translations} language={language} />
             </View>
         )
     )

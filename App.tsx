@@ -12,6 +12,7 @@ import ActiveEventModel from "./sysmodels/activeEventModel";
 import Permissions from "./modules/Permissions";
 import Notifications from "./modules/Notifications";
 import { setUnseenChat } from "./redux/chatSlice";
+import Translation from "./modules/Translation";
 
 function App(): React.JSX.Element {
   const [loggedData, setLoggedinData] = useState<loginModel>();
@@ -30,6 +31,10 @@ function App(): React.JSX.Element {
   }, []);
 
   useEffect(() => {
+    Translation.syncTranslations();
+  }, []);
+
+  useEffect(() => {
     Permissions.requestNotificationPermission();
     Notifications.setupNotificationListener(dispatch);
   }, []);
@@ -45,12 +50,12 @@ function App(): React.JSX.Element {
     loadUnseenCount();
   }, [loggedData]);
 
-    function ChatUnseenCount() {
-        axios.get(`${Globals.API_URL}Chat/ChatUnSeenCount?userid=${loggedData?.id}`).then((r: any) => {
-            const response: number = r.data;
-            dispatch(setUnseenChat(response));
-        })
-    }
+  function ChatUnseenCount() {
+    axios.get(`${Globals.API_URL}Chat/ChatUnSeenCount?userid=${loggedData?.id}`).then((r: any) => {
+      const response: number = r.data;
+      dispatch(setUnseenChat(response));
+    })
+  }
 
   function GetEvent(model: loginModel) {
     axios.get(`${Globals.API_URL}generic/GetEvent?id=${model.event.UniqueId}`).then((r: any) => {
